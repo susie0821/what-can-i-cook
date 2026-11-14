@@ -241,7 +241,9 @@ receiptForm.addEventListener("submit", async (event) => {
     setSearchMode("ingredients");
   }
   renderReceiptResults(foods);
-  receiptResultsView.append(el("p", "receipt-finding", "Finding dishes…"));
+  const finding = el("p", "receipt-finding");
+  finding.append(searchingPot(), "Finding dishes…");
+  receiptResultsView.append(finding);
   receiptResultsDialog.showModal();
 
   await addIngredients(foods, true);

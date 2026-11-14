@@ -16,11 +16,35 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <button type="button" id="profile-button" class="profile-button" aria-label="Open my profile: favorites and history"></button>
+    <button type="button" id="profile-button" class="profile-button" aria-label="Open my profile: fridge, favorites, and history"><span class="profile-button-text">My profile</span></button>
     <dialog id="profile-dialog" class="profile-panel" aria-labelledby="profile-title">
       <div class="profile-view">
         <button type="button" id="profile-close" class="close-button" aria-label="Close my profile">✕</button>
         <h2 id="profile-title">My profile</h2>
+        <section>
+          <h3><span class="fridge-icon" aria-hidden="true"></span> Always in my fridge</h3>
+          <p class="profile-note">Things you always have, like rice or eggs. They're added to every search.</p>
+          <form id="kitchen-form" class="ingredient-form kitchen-form">
+            <label for="kitchen-input" class="visually-hidden">Add something you always have</label>
+            <input id="kitchen-input" type="text" placeholder="e.g. rice" autocomplete="off" />
+            <button type="submit">Add</button>
+          </form>
+          <p id="kitchen-message" class="kitchen-message" role="status"></p>
+          <div id="kitchen-list" class="kitchen-list"></div>
+        </section>
+        <section>
+          <h3>🤖 Meal planner</h3>
+          <p class="profile-note">Ask AI (Claude) to plan meals from your fridge, favorites, and history.</p>
+          <div id="planner-suggestions" class="planner-suggestions"></div>
+          <div id="planner-log" class="planner-log" aria-live="polite"></div>
+          <form id="planner-form" class="ingredient-form kitchen-form planner-form">
+            <label for="planner-input" class="visually-hidden">Ask the meal planner</label>
+            <input id="planner-input" type="text" placeholder="e.g. plan 3 light dinners" autocomplete="off" maxlength="2000" />
+            <button type="submit" id="planner-send">Ask</button>
+          </form>
+          <p id="planner-status" class="kitchen-message" role="status"></p>
+          <button type="button" id="planner-reset" class="link-button" hidden>Start over</button>
+        </section>
         <section>
           <h3>♥ My favorites</h3>
           <div id="profile-favorites"></div>
@@ -42,6 +66,7 @@
     </header>
 
     <main>
+      <section id="festival-card" class="festival-card" aria-label="Festival of the day" hidden></section>
       <section class="pantry" aria-labelledby="pantry-heading">
         <h2 id="pantry-heading">Your ingredients</h2>
         <button type="button" id="fridge-button" class="fridge-button">What's in My Fridge? <span class="fridge-button-note">Snap a photo and tick what you have</span></button>
@@ -52,12 +77,7 @@
         </div>
         <form id="ingredient-form" class="ingredient-form" autocomplete="off">
           <label id="ingredient-label" for="ingredient-input" class="visually-hidden">Add an ingredient</label>
-          <input
-            id="ingredient-input"
-            list="ingredient-suggestions"
-            placeholder="Any ingredient, e.g. salmon"
-          />
-          <datalist id="ingredient-suggestions"></datalist>
+          <input id="ingredient-input" placeholder="Any ingredient, e.g. salmon" />
           <button type="submit" id="search-button">Add</button>
         </form>
         <p id="input-message" class="input-message" role="status"></p>
@@ -164,6 +184,8 @@
     <script src="app.js"></script>
     <script src="cooking.js"></script>
     <script src="receipt.js"></script>
+    <script src="planner.js"></script>
+    <script src="festivals.js"></script>
     <script src="pixel-rain.js"></script>
     <script src="install.js"></script>
   </body>

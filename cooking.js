@@ -65,18 +65,33 @@ function stopTimer() {
   timerBar.classList.remove("timer-done");
 }
 
-function beep() {
+// An alarm clock's "brrring": 4 rings, each a fast flutter of short tones, one every half
+// second, in time with the clock's 4 bounces (style.css, alarm-ring).
+const ALARM_RINGS = 4;
+const ALARM_RING_SECONDS = 0.5;
+const ALARM_TONES_PER_RING = 6;
+const ALARM_TONE_SECONDS = 0.03;
+
+function ringAlarm() {
   try {
     const audio = new AudioContext();
-    for (let i = 0; i < 3; i++) {
-      const tone = audio.createOscillator();
-      tone.frequency.value = 880;
-      tone.connect(audio.destination);
-      tone.start(audio.currentTime + i * 0.4);
-      tone.stop(audio.currentTime + i * 0.4 + 0.2);
+    const volume = audio.createGain();
+    volume.gain.value = 0.2;
+    volume.connect(audio.destination);
+    for (let ring = 0; ring < ALARM_RINGS; ring++) {
+      for (let i = 0; i < ALARM_TONES_PER_RING; i++) {
+        const tone = audio.createOscillator();
+        tone.type = "square";
+        // Alternating pitches give the bell's rattle.
+        tone.frequency.value = i % 2 === 0 ? 1320 : 1100;
+        tone.connect(volume);
+        const start = audio.currentTime + ring * ALARM_RING_SECONDS + i * ALARM_TONE_SECONDS * 2;
+        tone.start(start);
+        tone.stop(start + ALARM_TONE_SECONDS);
+      }
     }
   } catch {
-    // No sound available; the "Time's up!" message still shows.
+    // No sound available; the ringing clock and "Time's up!" still show.
   }
 }
 
@@ -89,7 +104,13 @@ function renderTimer() {
   timerBar.hidden = false;
   const done = timer.remaining <= 0;
   timerBar.classList.toggle("timer-done", done);
-  const text = done ? `⏰ Time's up! (${timer.label})` : `⏱ ${formatClock(timer.remaining)}`;
+  if (done) {
+    // A pixel alarm clock that bounces as it rings (picture from pixel-rain.js).
+    const alarm = el("span", "alarm-clock");
+    alarm.setAttribute("aria-hidden", "true");
+    timerBar.append(alarm);
+  }
+  const text = done ? `Time's up! (${timer.label})` : `⏱ ${formatClock(timer.remaining)}`;
   timerBar.append(el("span", "timer-clock", text));
   if (!done) {
     const pause = el("button", "timer-button", timer.paused ? "Resume" : "Pause");
@@ -127,7 +148,7 @@ function startTimer({ label, seconds }) {
     timer.remaining -= 1;
     if (timer.remaining <= 0) {
       clearInterval(timer.interval);
-      beep();
+      ringAlarm();
     }
     renderTimer();
   }, 1000);
@@ -162,8 +183,19 @@ function renderCookingStep() {
   const progress = el("p", "cooking-progress", `Step ${index + 1} of ${steps.length}`);
   const bar = el("div", "cooking-progress-bar");
   const fill = el("div");
-  fill.style.width = `${((index + 1) / steps.length) * 100}%`;
   bar.append(fill);
+  // The bar glides from the last step's length to this one's (it's rebuilt for every step,
+  // so a CSS transition alone wouldn't run). Only the bar moves; the step text never does.
+  const fraction = (index + 1) / steps.length;
+  const previousFraction = cooking.barFraction;
+  fill.style.transform = `scaleX(${fraction})`;
+  if (previousFraction !== undefined && previousFraction !== fraction && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    fill.animate([{ transform: `scaleX(${previousFraction})` }, { transform: `scaleX(${fraction})` }], {
+      duration: 300,
+      easing: "ease-out",
+    });
+  }
+  cooking.barFraction = fraction;
   cookingView.append(closeButton, title, progress, bar);
 
   if (step.heading) {
@@ -245,6 +277,7 @@ function leaveCooking() {
 function finishCooking() {
   recordCooked(cooking.result);
   leaveCooking();
+  celebrateCooking();
 }
 
 cookingDialog.addEventListener("close", endCooking);

@@ -97,6 +97,37 @@ h1 {
   animation: pixel-fall linear infinite;
 }
 
+/* After finishing cooking: ingredients rain over the whole screen (pixel-rain.js). It's a
+   popover, so the browser's popover box style is cleared; clicks pass straight through. */
+.pixel-celebration {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.celebration-sprite {
+  position: absolute;
+  top: -48px;
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+  animation: celebration-fall ease-in both;
+}
+
+@keyframes celebration-fall {
+  from { transform: translateY(0) rotate(0deg); }
+  to { transform: translateY(calc(100vh + 96px)) rotate(var(--spin)); }
+}
+
 /* The salmon is shown bigger than the rest, the steak a little bigger. */
 .pixel-sprite-big {
   --sprite-size: 40px;
@@ -156,6 +187,97 @@ h2 {
   font-variant: small-caps;
   letter-spacing: 0.12em;
   color: var(--accent);
+}
+
+/* 🎉 Festival of the day (festivals.js): a small card. On wide screens it's pinned to the
+   top-left corner, mirroring the My profile button on the right, and the search stays
+   centered; where the corner isn't wide enough, it sits above the search instead. */
+.festival-card {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  box-shadow: var(--shadow);
+}
+
+.festival-card[hidden] {
+  display: none;
+}
+
+/* Room for the card beside the centered 880px page: 880 + 2 × (200 card + 16 edge + 24 gap). */
+@media (min-width: 1360px) {
+  .festival-card {
+    position: fixed;
+    /* The same distance from the side as My profile (right: 16px), a little lower than it
+       (Shuchen's choice). */
+    top: 40px;
+    left: 16px;
+    z-index: 5;
+    /* As wide as the space beside the centered search box (848px) allows, keeping 16px from
+       the screen edge and 24px from the box, up to 320px. */
+    box-sizing: border-box;
+    width: min(320px, calc((100vw - 848px) / 2 - 40px));
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    margin-bottom: 0;
+  }
+
+  .festival-foods {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.festival-when {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.festival + .festival {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.festival-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: bold;
+}
+
+.festival-about {
+  margin: 4px 0 8px;
+  color: var(--muted);
+}
+
+.festival-foods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.festival-food {
+  font-size: 0.85rem;
+}
+
+.festival-food-plain {
+  padding: 3px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.festival-note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .pantry {
@@ -829,40 +951,27 @@ dialog::backdrop {
 }
 
 .favorite-heart {
-  position: relative;
   display: inline-block;
 }
 
-/* Just saved: the button pops, the heart beats, and a ring spreads out from it. */
+/* Just saved, kept gentle (Shuchen found a bigger beat and ring too much): the button
+   fills with color smoothly, and the heart grows a little once and settles. */
 .favorite-just-saved {
-  animation: made-pop 0.4s ease-out;
+  animation: favorite-fill 0.3s ease-out;
 }
 
 .favorite-just-saved .favorite-heart {
-  animation: heart-beat 0.7s ease-out;
+  animation: heart-grow 0.35s ease-out;
 }
 
-.favorite-just-saved .favorite-heart::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  opacity: 0;
-  animation: heart-ring 0.6s ease-out;
+@keyframes favorite-fill {
+  from { background-color: transparent; color: var(--accent); }
 }
 
-@keyframes heart-beat {
+@keyframes heart-grow {
   0% { transform: scale(1); }
-  25% { transform: scale(1.6); }
-  45% { transform: scale(0.9); }
-  65% { transform: scale(1.25); }
+  50% { transform: scale(1.2); }
   100% { transform: scale(1); }
-}
-
-@keyframes heart-ring {
-  0% { transform: scale(0.3); opacity: 0.9; }
-  100% { transform: scale(2.2); opacity: 0; }
 }
 
 /* Favorite and "Story behind the dish" buttons side by side under the title. */
@@ -1252,11 +1361,12 @@ dialog::backdrop {
   border-radius: 2px;
 }
 
+/* Full width, shrunk from the left to the step's share (cooking.js), which animates cheaply. */
 .cooking-progress-bar div {
   height: 100%;
   background: var(--accent);
   border-radius: 2px;
-  transition: width 0.2s;
+  transform-origin: left;
 }
 
 .cooking-heading {
@@ -1345,6 +1455,24 @@ dialog::backdrop {
   color: var(--accent);
 }
 
+/* When a timer finishes, a pixel alarm clock bounces and wobbles 4 times (about 2 seconds),
+   in time with the ringing sound in cooking.js. The text stays still. */
+.alarm-clock {
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  background: var(--alarm-icon) center / contain no-repeat;
+  image-rendering: pixelated;
+  animation: alarm-ring 0.5s ease-in-out 4;
+}
+
+@keyframes alarm-ring {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-8px) rotate(-12deg); }
+  50% { transform: translateY(-10px) rotate(10deg); }
+  75% { transform: translateY(-4px) rotate(-6deg); }
+}
+
 @media (max-width: 560px) {
   #cooking-view {
     padding: 28px 20px 20px;
@@ -1395,15 +1523,18 @@ dialog::backdrop {
   top: 16px;
   right: 16px;
   z-index: 5;
-  width: 48px;
   height: 48px;
   border: 1px solid var(--border);
-  border-radius: 50%;
+  border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow);
-  padding: 0;
-  display: grid;
-  place-items: center;
+  padding: 0 16px 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 1.15rem;
+  color: var(--accent);
   cursor: pointer;
 }
 
@@ -1495,7 +1626,120 @@ dialog.profile-panel[open] {
   font-style: italic;
 }
 
+/* "Always in my fridge": a small add box and the saved ingredients as chips. */
+.kitchen-form input {
+  font-size: 1rem;
+  padding: 8px 12px;
+}
+
+.kitchen-form button {
+  padding: 8px 16px;
+}
+
+.kitchen-message {
+  min-height: 1.4em;
+  margin: 6px 0;
+  color: var(--bad);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.kitchen-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 🤖 Meal planner: suggestion chips, the chat, and dish names that open recipes. */
+.planner-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.planner-suggestion {
+  text-align: left;
+}
+
+.planner-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.planner-log:empty {
+  display: none;
+}
+
+.planner-message {
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.planner-question {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--accent);
+  color: #fffcf7;
+}
+
+.planner-reply {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.planner-dish {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: bold;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The pixel fridge (drawn in pixel-rain.js) on the heading and on fridge chips. */
+.fridge-icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.2em;
+  background: var(--fridge-icon) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+/* In the main ingredient list, fridge ingredients are lighter than the ones typed today. */
+.chip-have.chip-always {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* "✓ I made this" next to the favorite button in a recipe. */
+/* "Undo" next to "Added to your history", for a mistouch: quiet, but big enough to tap. */
+.made-undo {
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.made-undo:hover {
+  color: var(--accent);
+}
+
 .made-button {
   padding: 6px 14px;
   font: inherit;
@@ -1544,13 +1788,90 @@ dialog.profile-panel[open] {
   to { stroke-dashoffset: 0; }
 }
 
+/* The pixel pot shown while searching: the pot stays still and three bubbles rise from
+   the soup and fade, one after another. */
+.searching-pot {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--pot-icon) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.pot-bubble {
+  position: absolute;
+  bottom: 20px;
+  width: 4px;
+  height: 4px;
+  background: #f0a35e;
+  opacity: 0;
+  animation: pot-bubble 1.2s ease-out infinite;
+}
+
+.pot-bubble:nth-child(1) {
+  left: 9px;
+}
+
+.pot-bubble:nth-child(2) {
+  left: 15px;
+  animation-delay: 0.4s;
+}
+
+.pot-bubble:nth-child(3) {
+  left: 21px;
+  animation-delay: 0.8s;
+}
+
+@keyframes pot-bubble {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-14px); opacity: 0; }
+}
+
+/* A dish the search hasn't shown before fades in and drifts up a little (app.js decides
+   which; dishes already on screen never move). */
+.card-fade-in {
+  animation: card-fade-in 0.3s ease-out both;
+}
+
+@keyframes card-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* A newly added ingredient pops in: grows from small with a little bounce.
+   Only size and fading change, which is cheap even on slow phones. */
+.chip-pop {
+  animation: chip-pop 0.35s ease-out;
+}
+
+@keyframes chip-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pixel-celebration {
+    display: none;
+  }
+
+  .pot-bubble {
+    animation: none;
+    opacity: 1;
+  }
+
+  .alarm-clock,
+  .card-fade-in,
+  .chip-pop,
   dialog.profile-panel[open],
   .made-button.made-done,
   .made-done .made-check path,
   .favorite-just-saved,
-  .favorite-just-saved .favorite-heart,
-  .favorite-just-saved .favorite-heart::after {
+  .favorite-just-saved .favorite-heart {
     animation: none;
   }
 }

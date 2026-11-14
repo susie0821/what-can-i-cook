@@ -108,15 +108,67 @@ function spriteImage(rows, colors) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+// The pixel ingredients as pictures, in PIXEL_SPRITES order; drawn once and reused.
+let ingredientPictures = null;
+
+function ingredientImages() {
+  if (!ingredientPictures) {
+    ingredientPictures = Object.values(PIXEL_SPRITES).map((sprite) =>
+      Array.isArray(sprite) ? spriteImage(sprite, PIXEL_COLORS) : spriteImage(sprite.rows, sprite.colors),
+    );
+  }
+  return ingredientPictures;
+}
+
+// After finishing a recipe in cooking mode: the pixel ingredients rain down over the whole
+// screen for about 2 seconds, then the rain removes itself. Skipped for people who ask for less motion.
+const CELEBRATION_LANES = 20;
+const CELEBRATION_FALL_MS_MIN = 1200;
+const CELEBRATION_FALL_MS_MAX = 1700;
+const CELEBRATION_DELAY_MS_MAX = 450;
+const CELEBRATION_TOTAL_MS = 2400;
+
+function celebrateCooking() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  const rain = document.createElement("div");
+  rain.className = "pixel-celebration";
+  rain.setAttribute("aria-hidden", "true");
+  // A popover sits on top of every open window (cooking mode opens over the recipe).
+  rain.popover = "manual";
+  const images = ingredientImages();
+  const laneWidth = 100 / CELEBRATION_LANES;
+  for (let lane = 0; lane < CELEBRATION_LANES; lane++) {
+    const sprite = document.createElement("img");
+    sprite.className = "celebration-sprite";
+    // Each kind of ingredient appears twice, in shuffled lanes, so none overlap.
+    sprite.src = images[lane % images.length];
+    sprite.alt = "";
+    sprite.style.left = `calc(${lane * laneWidth}% + ${Math.random().toFixed(2)} * (${laneWidth}% - 36px))`;
+    sprite.style.animationDuration = `${CELEBRATION_FALL_MS_MIN + Math.random() * (CELEBRATION_FALL_MS_MAX - CELEBRATION_FALL_MS_MIN)}ms`;
+    sprite.style.animationDelay = `${Math.random() * CELEBRATION_DELAY_MS_MAX}ms`;
+    sprite.style.setProperty("--spin", `${Math.round(Math.random() * 360 - 180)}deg`);
+    rain.append(sprite);
+  }
+  // Shuffle which picture falls in which lane.
+  const sprites = [...rain.children];
+  for (let i = sprites.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sprites[i].src, sprites[j].src] = [sprites[j].src, sprites[i].src];
+  }
+  document.body.append(rain);
+  rain.showPopover?.();
+  setTimeout(() => rain.remove(), CELEBRATION_TOTAL_MS);
+}
+
 function startPixelRain() {
   const header = document.querySelector(".site-header");
   const sky = document.createElement("div");
   sky.className = "pixel-sky";
   sky.setAttribute("aria-hidden", "true");
   const names = Object.keys(PIXEL_SPRITES);
-  const images = Object.values(PIXEL_SPRITES).map((sprite) =>
-    Array.isArray(sprite) ? spriteImage(sprite, PIXEL_COLORS) : spriteImage(sprite.rows, sprite.colors),
-  );
+  const images = ingredientImages();
   // One ingredient of each kind, each in its own lane across the width, so no two
   // ever overlap. The lanes are shuffled so the order changes on every visit.
   const lanes = images.map((image, lane) => lane);
@@ -177,8 +229,105 @@ function showProfileIcon() {
   icon.className = "pixel-avatar";
   icon.src = spriteImage(PROFILE_ICON.rows, PROFILE_ICON.colors);
   icon.alt = "";
-  document.getElementById("profile-button").replaceChildren(icon);
+  // Before the "My profile" words, so the button is never just a picture.
+  document.getElementById("profile-button").prepend(icon);
+}
+
+// A small fridge for "Always in my fridge" (there's no fridge emoji).
+const FRIDGE_ICON = {
+  colors: {
+    o: "#4f5b66", // outline
+    W: "#f4f8fb", // door
+    S: "#c5d2dc", // shade
+    H: "#8b98a5", // handles
+  },
+  rows: [
+    "...oooooooooo...",
+    "..oWWWWWWWWWSo..",
+    "..oWHWWWWWWWSo..",
+    "..oWHWWWWWWWSo..",
+    "..oWWWWWWWWWSo..",
+    "..oooooooooooo..",
+    "..oWWWWWWWWWSo..",
+    "..oWHWWWWWWWSo..",
+    "..oWHWWWWWWWSo..",
+    "..oWHWWWWWWWSo..",
+    "..oWWWWWWWWWSo..",
+    "..oWWWWWWWWWSo..",
+    "..oWWWWWWWWWSo..",
+    "..oSSSSSSSSSSo..",
+    "...oooooooooo...",
+    "...oo......oo...",
+  ],
+};
+
+// A pot of tomato soup, shown while recipes are being searched (bubbles are added in CSS).
+const POT_ICON = {
+  colors: {
+    o: "#3b2f2f", // outline
+    R: "#d9622b", // soup
+    Y: "#f0a35e", // soup highlights
+    H: "#c3c8cf", // pot highlight
+    P: "#8a8f98", // pot
+    S: "#5f646c", // pot shade
+  },
+  rows: [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "...oooooooooo...",
+    "..oRRYRRRRYRRo..",
+    "oooHPPPPPPPPSooo",
+    "o.oHPPPPPPPPSo.o",
+    "oooHPPPPPPPPSooo",
+    "..oHPPPPPPPPSo..",
+    "..oHPPPPPPPPSo..",
+    "..oSPPPPPPPPSo..",
+    "...oSSSSSSSSo...",
+    "....oooooooo....",
+    "................",
+  ],
+};
+
+// A round, chubby red alarm clock with gold bells, shown ringing when a cooking timer finishes.
+const ALARM_ICON = {
+  colors: {
+    o: "#3b2f2f", // outline and hands
+    R: "#d9443b", // body
+    H: "#f08a80", // shine on the body
+    D: "#9e2b25", // feet
+    W: "#fffaf0", // face
+    Y: "#f2c14e", // bells
+  },
+  rows: [
+    "..YY........YY..",
+    ".YYYY..oo..YYYY.",
+    ".YYYY.oooo.YYYY.",
+    "....oooooooo....",
+    "..ooRRHHRRRRoo..",
+    ".oRRHRRRRRRRRRo.",
+    ".oRRRWWWWWWRRRo.",
+    "oRRRWWWoWWWWRRRo",
+    "oRRWWWWoWWWWWRRo",
+    "oRRWWWWooooWWRRo",
+    "oRRRWWWWWWWWRRRo",
+    ".oRRRWWWWWWRRRo.",
+    ".oRRRRRRRRRRRRo.",
+    "..ooRRRRRRRRoo..",
+    "....oooooooo....",
+    "...oDo....oDo...",
+  ],
+};
+
+// Shared as CSS variables, so elements app.js draws before this file loads still show them.
+function showPixelIcons() {
+  for (const [name, icon] of [["fridge", FRIDGE_ICON], ["pot", POT_ICON], ["alarm", ALARM_ICON]]) {
+    document.documentElement.style.setProperty(`--${name}-icon`, `url("${spriteImage(icon.rows, icon.colors)}")`);
+  }
 }
 
 startPixelRain();
 showProfileIcon();
+showPixelIcons();

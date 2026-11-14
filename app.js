@@ -24,6 +24,7 @@ let nameQuery = "";
 let selectedMeal = "all";
 let beginnerOnly = false;
 let quickOnly = false;
+let lightOnly = false;
 const QUICK_MINUTES = 20;
 let latestResults = [];
 let latestNote = "";
@@ -131,17 +132,26 @@ function loadHistory() {
   }
 }
 
-function recordCooked(result) {
-  cookedHistory = [
-    { ...savedCopy(result), cookedAt: Date.now() },
-    ...cookedHistory.filter((entry) => entry.id !== result.id),
-  ].slice(0, HISTORY_LIMIT);
+function saveHistory(entries) {
+  cookedHistory = entries;
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(cookedHistory));
   } catch {
     // Storage can be blocked (private windows); history then lasts until the page closes.
   }
   renderProfile();
+}
+
+// Adds the dish to the top of History. Returns History as it was before, for Undo.
+function recordCooked(result) {
+  const before = cookedHistory;
+  saveHistory(
+    [{ ...savedCopy(result), cookedAt: Date.now() }, ...cookedHistory.filter((entry) => entry.id !== result.id)].slice(
+      0,
+      HISTORY_LIMIT,
+    ),
+  );
+  return before;
 }
 
 // "Today", "Yesterday", or a date like "Nov 3".
@@ -170,7 +180,6 @@ function detailFavoriteButton(result) {
 const form = document.getElementById("ingredient-form");
 const input = document.getElementById("ingredient-input");
 const inputMessage = document.getElementById("input-message");
-const suggestions = document.getElementById("ingredient-suggestions");
 const quickPicks = document.getElementById("quick-picks");
 const haveList = document.getElementById("have-list");
 const results = document.getElementById("results");
@@ -230,14 +239,15 @@ async function addIngredients(texts, fromFridge = false) {
   return added;
 }
 
-// Adds one ingredient to the list without searching. Returns false (and shows
-// why) if it's unknown, a staple, or already in the list.
-async function addIngredient(text) {
+// Adds one ingredient to the list without searching, and returns its name. Returns
+// null (and reports why) if it's unknown, a staple, or already in the list.
+// always: it's from "Always in my fridge"; an ingredient already in the list becomes one.
+async function addIngredient(text, { always = false, report = showMessage } = {}) {
   const typed = text.trim();
   const localKey = resolveIngredient(typed, aliasIndex);
   if (localKey && INGREDIENTS[localKey].staple) {
-    showMessage(`No need to add ${labelOf(localKey)}: it's assumed you have it.`);
-    return false;
+    report(`No need to add ${labelOf(localKey)}: it's assumed you have it.`);
+    return null;
   }
 
   const phrases = [singularPhrase(typed)];
@@ -248,46 +258,99 @@ async function addIngredient(text) {
   const uniquePhrases = [...new Set(phrases)].filter((phrase) => phrase !== "");
   const label = localKey ? labelOf(localKey) : uniquePhrases[0];
 
-  const isDuplicate = userIngredients.some(
+  const duplicate = userIngredients.find(
     (ingredient) => (localKey && ingredient.localKey === localKey) || ingredient.phrases.includes(uniquePhrases[0]),
   );
-  if (isDuplicate) {
-    showMessage(`${label} is already in your list.`);
-    return false;
+  if (duplicate && always && !duplicate.always) {
+    duplicate.always = true;
+    return duplicate.label;
+  }
+  if (duplicate) {
+    report(`${duplicate.label} is already in your ${duplicate.always && always ? "fridge" : "list"}.`);
+    return null;
   }
 
   const allMealDbNames = await mealDbNamesPromise;
   const mealDbNames = allMealDbNames ? findMealDbNames(uniquePhrases, allMealDbNames) : [];
   if (!localKey && mealDbNames.length === 0) {
-    showMessage(
+    report(
       allMealDbNames
         ? `Sorry, no recipes use "${typed}". Check the spelling, or try a more common name for it.`
         : `Sorry, I don't know "${typed}", and the online recipe search isn't available right now.`,
     );
-    return false;
+    return null;
   }
 
-  userIngredients.push({ label, localKey, phrases: uniquePhrases, mealDbNames });
+  userIngredients.push({ label, localKey, phrases: uniquePhrases, mealDbNames, always });
+  return label;
+}
+
+// "Always in my fridge" (called the kitchen in the code, and in the saved data, which
+// must keep its name): ingredients the user always has, saved in this browser and put
+// in the ingredient list on every visit.
+const KITCHEN_KEY = "what-can-i-cook-kitchen";
+let kitchen = loadKitchen();
+
+function loadKitchen() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KITCHEN_KEY));
+    return Array.isArray(saved) ? saved.filter((name) => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveKitchen() {
+  try {
+    localStorage.setItem(KITCHEN_KEY, JSON.stringify(kitchen));
+  } catch {
+    // Storage can be blocked (private windows); the kitchen then lasts until the page closes.
+  }
+}
+
+// Adds to the kitchen (and to today's list). Returns false, with the reason
+// passed to report, if the ingredient can't be added.
+async function addToKitchen(text, report) {
+  const label = await addIngredient(text, { always: true, report });
+  if (!label) {
+    return false;
+  }
+  if (!kitchen.includes(label)) {
+    kitchen.push(label);
+    saveKitchen();
+  }
+  render();
   return true;
+}
+
+function removeFromKitchen(label) {
+  kitchen = kitchen.filter((name) => name !== label);
+  saveKitchen();
+  const index = userIngredients.findIndex((ingredient) => ingredient.label === label);
+  if (index !== -1) {
+    userIngredients.splice(index, 1);
+  }
+  render();
+}
+
+// On each visit: put the kitchen in the ingredient list, then search once.
+async function loadKitchenIntoList() {
+  let added = 0;
+  for (const name of kitchen) {
+    // Silent: an ingredient that can't be found right now (e.g. offline) just waits for next time.
+    if (await addIngredient(name, { always: true, report: () => {} })) {
+      added += 1;
+    }
+  }
+  if (added > 0) {
+    render();
+  }
 }
 
 function removeIngredient(label) {
   const index = userIngredients.findIndex((ingredient) => ingredient.label === label);
   userIngredients.splice(index, 1);
   render();
-}
-
-async function renderSuggestions() {
-  const names = new Map();
-  const addName = (name) => names.set(name.toLowerCase(), name.toLowerCase());
-  for (const info of Object.values(INGREDIENTS)) {
-    if (!info.staple) {
-      [info.label, ...info.aliases].forEach(addName);
-    }
-  }
-  (await mealDbNamesPromise)?.forEach(addName);
-  const sorted = [...names.values()].sort();
-  suggestions.replaceChildren(...sorted.map((name) => new Option(name)));
 }
 
 function renderQuickPicks() {
@@ -306,15 +369,31 @@ function renderQuickPicks() {
   }
 }
 
+// Chips already on screen, so only a newly added one pops in (the list is redrawn on every change).
+let chipsOnScreen = new Set();
+
 function renderHaveList() {
   haveList.replaceChildren();
-  for (const { label } of userIngredients) {
-    const button = el("button", "chip chip-have", `${label} ✕`);
+  for (const { label, always } of userIngredients) {
+    const button = el("button", always ? "chip chip-have chip-always" : "chip chip-have", `${label} ✕`);
+    if (!chipsOnScreen.has(label)) {
+      button.classList.add("chip-pop");
+    }
     button.type = "button";
-    button.setAttribute("aria-label", `Remove ${label}`);
+    button.setAttribute(
+      "aria-label",
+      always ? `Remove ${label} from this search (it stays in your fridge)` : `Remove ${label}`,
+    );
+    if (always) {
+      button.title = "Always in your fridge. Removing it here only affects this search.";
+      const icon = el("span", "fridge-icon");
+      icon.setAttribute("aria-hidden", "true");
+      button.prepend(icon, " ");
+    }
     button.addEventListener("click", () => removeIngredient(label));
     haveList.append(button);
   }
+  chipsOnScreen = new Set(userIngredients.map((ingredient) => ingredient.label));
 }
 
 // Converts a ranked recipe from our own cookbook into the shared result shape.
@@ -423,8 +502,30 @@ function favoriteButton(result, className) {
   return button;
 }
 
+// Dishes the search results have already found, so only newly found ones fade in. Filters
+// and meal tabs redraw every card, and the cookbook's dishes are redrawn when the online
+// ones arrive; none of those should move.
+const dishesFound = new Set();
+
+function dishKey(result) {
+  return `${result.source}:${result.id}`;
+}
+
+function fadeInNewDishes() {
+  for (const wrapper of results.querySelectorAll(".card-wrap")) {
+    if (!dishesFound.has(wrapper.dataset.dish)) {
+      wrapper.classList.add("card-fade-in");
+    }
+  }
+  // Every dish found, including ones a filter is hiding right now.
+  for (const result of latestResults) {
+    dishesFound.add(dishKey(result));
+  }
+}
+
 function renderResultCard(result) {
   const wrapper = el("div", "card-wrap");
+  wrapper.dataset.dish = dishKey(result);
   const card = el("button", "recipe-card");
   card.type = "button";
   card.addEventListener("click", () => openRecipe(result));
@@ -532,10 +633,47 @@ function isQuick(result) {
   return typeof result.minutes === "number" && result.minutes <= QUICK_MINUTES;
 }
 
-// The latest results, narrowed by the Beginner friendly and Quick buttons when they're on.
+// 🥗 Light meals, for losing fat (Shuchen's rule): at most 450 kcal per serving, with a
+// protein to keep you full, and not deep-fried or a dessert.
+const LIGHT_MEAL_KCAL = 450;
+const PROTEIN_WORDS = /\b(chicken|beef|pork|lamb|mutton|turkey|duck|veal|fish|salmon|tuna|cod|haddock|tilapia|mackerel|sardines?|trout|seabass|sea bass|shrimps?|prawns?|crab|scallops?|mussels?|squid|eggs?|tofu|tempeh|edamame|beans?|lentils?|chickpeas?|greek yogurt|cottage cheese)\b/i;
+// Words that make a protein word something else: chicken stock, fish sauce, egg noodles, bean sprouts.
+const NOT_A_PROTEIN = /stock|broth|bouillon|sauce|paste|powder|noodle|sprout|vanilla|jelly|curd sauce|cube/i;
+// Recipes rarely say "deep-fry" outright, so also: an inch or cups of oil, oil heated to
+// frying temperature (160–199 °C / 320–399 °F), frying in batches, "oil for frying".
+const DEEP_FRIED_STEP =
+  /deep[- ]?fr(y|ied|ying)|deep[- ]fat|\d+\s*(inch|inches|in|cm|cups?)\s+of\s+(\w+\s+)?oil|oil\b.{0,60}\b(1[6-9]\d|3[2-9]\d)\s*(°|degrees|º)|fry\b.{0,30}\bin batches|oil,?\s+for\s+(deep\s+)?frying/i;
+// Fried dishes known by name, whose steps may not give the oil away.
+const FRIED_DISH_NAME = /\bfried chicken|karaage|tempura|katsu|schnitzel|fritters?|pakoras?|bhajis?|doughnuts?|donuts?|churros?|spring rolls?|samosas?|\bfries\b|croquettes?/i;
+
+function isDeepFried(result) {
+  return FRIED_DISH_NAME.test(result.name) || result.steps.some((step) => DEEP_FRIED_STEP.test(step));
+}
+
+function hasProtein(result) {
+  return result.items.some(
+    (item) => !item.optional && PROTEIN_WORDS.test(item.name) && !NOT_A_PROTEIN.test(item.name),
+  );
+}
+
+function isLightMeal(result) {
+  return (
+    typeof result.calories === "number" &&
+    result.calories <= LIGHT_MEAL_KCAL &&
+    !result.meals.includes("dessert") &&
+    !isDeepFried(result) &&
+    hasProtein(result)
+  );
+}
+
+// The latest results, narrowed by the Beginner friendly, Quick, and Light meals buttons when they're on.
 function shownResults() {
   return latestResults.filter(
-    (result) => fitsDiet(result) && (!beginnerOnly || result.beginner) && (!quickOnly || isQuick(result)),
+    (result) =>
+      fitsDiet(result) &&
+      (!beginnerOnly || result.beginner) &&
+      (!quickOnly || isQuick(result)) &&
+      (!lightOnly || isLightMeal(result)),
   );
 }
 
@@ -649,6 +787,9 @@ function renderFilters() {
     filterToggle("Quick", `Ready in ${QUICK_MINUTES} minutes or less`, quickOnly, () => {
       quickOnly = !quickOnly;
     }),
+    filterToggle("🥗 Light meals", `For fat loss: ${LIGHT_MEAL_KCAL} kcal or less, with protein, not fried`, lightOnly, () => {
+      lightOnly = !lightOnly;
+    }),
   );
   results.append(row);
 }
@@ -688,6 +829,16 @@ function drawFavorites() {
   results.append(grid);
 }
 
+// A bubbling pixel pot for while recipes are being searched (picture from pixel-rain.js).
+function searchingPot() {
+  const pot = el("span", "searching-pot");
+  pot.setAttribute("aria-hidden", "true");
+  for (let index = 0; index < 3; index++) {
+    pot.append(el("span", "pot-bubble"));
+  }
+  return pot;
+}
+
 function drawResults() {
   renderMealTabs();
   results.replaceChildren();
@@ -706,7 +857,7 @@ function drawResults() {
   }
   const section = MEAL_SECTIONS.find((item) => item.id === selectedMeal);
   const list = shownResults().filter((result) => selectedMeal === "all" || result.meals.includes(selectedMeal));
-  const filterWords = [quickOnly && "quick", beginnerOnly && "beginner-friendly"].filter(Boolean).join(", ");
+  const filterWords = [quickOnly && "quick", beginnerOnly && "beginner-friendly", lightOnly && "light"].filter(Boolean).join(", ");
   const mealName = (filterWords ? ` ${filterWords}` : "") + (selectedMeal === "all" ? "" : ` ${section.noun}`);
   const hiddenByDiet = latestResults.filter((result) => !fitsDiet(result)).length;
   const dietText = hiddenByDiet > 0 ? ` Hiding ${hiddenByDiet} that don't fit your dietary needs.` : "";
@@ -719,24 +870,32 @@ function drawResults() {
     renderFridgePicks([...sorted].sort(compareByEffort));
     renderExoticPicks(sorted);
   }
-  results.append(el("p", "search-status", latestNote || countText));
+  const status = el("p", "search-status");
+  if (latestNote === SEARCHING_NOTE) {
+    status.append(searchingPot());
+  }
+  status.append(latestNote || countText);
+  results.append(status);
   if (list.length === 0) {
     if (latestNote !== SEARCHING_NOTE) {
       let advice = "No dishes use these ingredients. Try adding something else, like egg or chicken.";
       if (byName && latestResults.length === 0) {
         advice = `No dishes called "${nameQuery}". Check the spelling, or try a shorter name like "tofu".`;
-      } else if (beginnerOnly || quickOnly) {
-        advice = `No${mealName} dishes use these ingredients. Turn off Beginner friendly or Quick to see more.`;
+      } else if (beginnerOnly || quickOnly || lightOnly) {
+        const onButtons = [beginnerOnly && "Beginner friendly", quickOnly && "Quick", lightOnly && "Light meals"].filter(Boolean);
+        advice = `No${mealName} dishes use these ingredients. Turn off ${onButtons.join(" or ")} to see more.`;
       } else if (selectedMeal !== "all") {
         advice = `No${mealName} dishes use these ingredients. Try another section, or add more ingredients.`;
       }
       results.append(el("p", "empty-state", advice));
     }
+    fadeInNewDishes();
     return;
   }
   RESULT_GROUPS.forEach((group, index) => {
     renderGroup(group.title, sorted.filter((result) => groupIndex(result) === index));
   });
+  fadeInNewDishes();
 }
 
 async function renderResults() {
@@ -914,15 +1073,31 @@ function openRecipe(result) {
     '<svg class="made-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
   const madeText = el("span", null, "I made this");
   madeButton.append(madeText);
+  // Undo, for a mistouch: puts History back exactly as it was (a dish made before keeps its old date).
+  const undoButton = el("button", "made-undo", "Undo");
+  undoButton.type = "button";
+  undoButton.hidden = true;
+  undoButton.setAttribute("aria-label", `Undo: take ${result.name} back out of your history`);
+  let historyBefore = null;
   madeButton.addEventListener("click", () => {
-    recordCooked(result);
+    // Already added: a second tap does nothing, so a double tap can't add it twice.
+    if (historyBefore) {
+      return;
+    }
+    historyBefore = recordCooked(result);
     madeText.textContent = "Added to your history";
-    // Restart the animation if it's pressed again.
-    madeButton.classList.remove("made-done");
-    void madeButton.offsetWidth;
     madeButton.classList.add("made-done");
+    undoButton.hidden = false;
   });
-  actions.append(detailFavoriteButton(result), madeButton);
+  undoButton.addEventListener("click", () => {
+    saveHistory(historyBefore);
+    historyBefore = null;
+    madeText.textContent = "I made this";
+    madeButton.classList.remove("made-done");
+    undoButton.hidden = true;
+    madeButton.focus();
+  });
+  actions.append(detailFavoriteButton(result), madeButton, undoButton);
   detail.append(actions);
   // Looked up by id, not stored on the result, so favorites saved earlier get stories too.
   const story = result.source === "local" ? DISH_STORIES[result.id] : null;
@@ -1063,11 +1238,7 @@ function setSearchMode(mode) {
   input.placeholder = byName ? "Dish name, e.g. mapo tofu" : "Any ingredient, e.g. salmon";
   ingredientLabel.textContent = byName ? "Search for a dish by name" : "Add an ingredient";
   searchButton.textContent = byName ? "Search" : "Add";
-  // Ingredient suggestions would only get in the way of typing a dish name.
-  if (byName) {
-    input.removeAttribute("list");
-  } else {
-    input.setAttribute("list", "ingredient-suggestions");
+  if (!byName) {
     nameQuery = "";
   }
   input.value = "";
@@ -1200,7 +1371,49 @@ function profileItem(result, meta) {
   return item;
 }
 
+const kitchenForm = document.getElementById("kitchen-form");
+const kitchenInput = document.getElementById("kitchen-input");
+const kitchenMessage = document.getElementById("kitchen-message");
+const kitchenList = document.getElementById("kitchen-list");
+
+function renderKitchen() {
+  kitchenList.replaceChildren(
+    ...(kitchen.length === 0
+      ? [el("p", "profile-empty", "Nothing here yet. Type an ingredient above and press Add.")]
+      : kitchen.map((label) => {
+          const chip = el("button", "chip chip-have");
+          chip.type = "button";
+          chip.setAttribute("aria-label", `Remove ${label} from your fridge`);
+          chip.append(el("span", "kitchen-name", label), " ✕");
+          chip.addEventListener("click", () => {
+            removeFromKitchen(label);
+            renderKitchen();
+          });
+          return chip;
+        })),
+  );
+}
+
+kitchenForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  kitchenMessage.textContent = "";
+  const parts = kitchenInput.value.split(",").filter((part) => part.trim() !== "");
+  if (parts.length === 0) {
+    kitchenMessage.textContent = "Type something you always have, like rice or eggs.";
+    return;
+  }
+  kitchenInput.value = "";
+  for (const part of parts) {
+    await addToKitchen(part, (reason) => {
+      kitchenMessage.textContent = reason;
+    });
+  }
+  renderKitchen();
+  kitchenInput.focus();
+});
+
 function renderProfile() {
+  renderKitchen();
   profileFavorites.replaceChildren(
     ...(favorites.length === 0
       ? [el("p", "profile-empty", "No favorites yet. Tap ♡ on any dish to save it here.")]
@@ -1323,10 +1536,10 @@ welcomeDialog.addEventListener("cancel", () => {
   }
 });
 
-renderSuggestions();
 renderHomeLine();
 renderDietLine();
 render();
+loadKitchenIntoList();
 if (homeArea === null) {
   openWelcome();
 }
