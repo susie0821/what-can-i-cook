@@ -18,7 +18,6 @@ const APP_FILES = [
   "app.js",
   "cooking.js",
   "receipt.js",
-  "planner.js",
   "festivals.js",
   "pixel-rain.js",
   "install.js",

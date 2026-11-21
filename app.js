@@ -839,7 +839,87 @@ function searchingPot() {
   return pot;
 }
 
+// "Dishes you can make" stays hidden until the first search (Shuchen's request), fades in
+// when it appears, and hides again when the search is emptied.
+const resultsSection = document.getElementById("results-section");
+
+function showResultsSection(show) {
+  if (show && resultsSection.hidden) {
+    resultsSection.hidden = false;
+    resultsSection.classList.remove("results-appear");
+    void resultsSection.offsetWidth;
+    resultsSection.classList.add("results-appear");
+  } else if (!show) {
+    resultsSection.hidden = true;
+  }
+}
+
+// The dishes drop down in a window at the top of the screen when a search starts
+// (the bubbling pot shows in it while searching, then the dishes fill in).
+// ✕ or Escape closes it; a "Show N dishes" button brings it back; the next search reopens it.
+const resultsReopen = document.getElementById("results-reopen");
+let resultsWindowClosed = false;
+
+function updateResultsWindow() {
+  const nothingSearched = searchMode === "name" ? nameQuery === "" : userIngredients.length === 0;
+  const canShow = selectedMeal === "favorites" || !nothingSearched;
+  showResultsSection(canShow && !resultsWindowClosed);
+  sizeResultsWindow();
+  resultsReopen.hidden = !(canShow && resultsWindowClosed);
+  const count = shownResults().length;
+  resultsReopen.textContent = `🍽 Show ${count} dish${count === 1 ? "" : "es"}`;
+}
+
+// The window's size (Shuchen drew it): when the festival card is in the top-left corner,
+// from beside it to beside My profile, nearly top to bottom. Otherwise the full width,
+// starting below My profile so it doesn't cover it.
+const RESULTS_WINDOW_GAP = 16;
+
+function sizeResultsWindow() {
+  if (resultsSection.hidden) {
+    return;
+  }
+  const profile = document.getElementById("profile-button").getBoundingClientRect();
+  const festivalCard = document.getElementById("festival-card");
+  const festivalInCorner = !festivalCard.hidden && getComputedStyle(festivalCard).position === "fixed";
+  const pageWidth = document.documentElement.clientWidth;
+  let left = RESULTS_WINDOW_GAP;
+  let right = RESULTS_WINDOW_GAP;
+  let top = profile.bottom + RESULTS_WINDOW_GAP / 2;
+  if (festivalInCorner) {
+    left = festivalCard.getBoundingClientRect().right + RESULTS_WINDOW_GAP;
+    right = pageWidth - profile.left + RESULTS_WINDOW_GAP;
+    top = RESULTS_WINDOW_GAP;
+  }
+  Object.assign(resultsSection.style, {
+    left: `${left}px`,
+    right: `${right}px`,
+    top: `${top}px`,
+    height: `${window.innerHeight - top - RESULTS_WINDOW_GAP}px`,
+  });
+}
+
+window.addEventListener("resize", sizeResultsWindow);
+
+function closeResultsWindow() {
+  resultsWindowClosed = true;
+  updateResultsWindow();
+}
+
+document.getElementById("results-close").addEventListener("click", closeResultsWindow);
+resultsReopen.addEventListener("click", () => {
+  resultsWindowClosed = false;
+  updateResultsWindow();
+});
+document.addEventListener("keydown", (event) => {
+  // Escape closes the dishes window, unless another window (a recipe, the profile) is open on top.
+  if (event.key === "Escape" && !resultsSection.hidden && !document.querySelector("dialog[open]")) {
+    closeResultsWindow();
+  }
+});
+
 function drawResults() {
+  updateResultsWindow();
   renderMealTabs();
   results.replaceChildren();
   if (selectedMeal === "favorites") {
@@ -900,6 +980,8 @@ function drawResults() {
 
 async function renderResults() {
   const thisSearch = ++searchCount;
+  // A new search opens the dishes window again when it finishes, even if it was closed.
+  resultsWindowClosed = false;
   if (userIngredients.length === 0) {
     renderResultList([], "");
     return;
@@ -1098,6 +1180,11 @@ function openRecipe(result) {
     madeButton.focus();
   });
   actions.append(detailFavoriteButton(result), madeButton, undoButton);
+  actions.append(shareButtonFor(result));
+  const shopping = shoppingButton(result);
+  if (shopping) {
+    actions.append(shopping);
+  }
   detail.append(actions);
   // Looked up by id, not stored on the result, so favorites saved earlier get stories too.
   const story = result.source === "local" ? DISH_STORIES[result.id] : null;
@@ -1210,6 +1297,7 @@ function render() {
 // Looks dishes up by name in our cookbook and TheMealDB, still showing what the user has.
 async function runNameSearch() {
   const thisSearch = ++searchCount;
+  resultsWindowClosed = false;
   if (nameQuery === "") {
     renderResultList([], "");
     return;
@@ -1412,8 +1500,184 @@ kitchenForm.addEventListener("submit", async (event) => {
   kitchenInput.focus();
 });
 
+// 🛒 Shopping list: what recipes are missing, saved in this browser. Each item remembers
+// which dishes need it; ticked items go into today's ingredients on "Done shopping".
+const SHOPPING_KEY = "what-can-i-cook-shopping";
+let shoppingList = loadShoppingList();
+const shoppingListElement = document.getElementById("shopping-list");
+const shoppingDone = document.getElementById("shopping-done");
+
+function loadShoppingList() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHOPPING_KEY));
+    return Array.isArray(saved) ? saved.filter((item) => typeof item?.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveShoppingList() {
+  try {
+    localStorage.setItem(SHOPPING_KEY, JSON.stringify(shoppingList));
+  } catch {
+    // Storage can be blocked (private windows); the list then lasts until the page closes.
+  }
+  renderShoppingList();
+}
+
+// Adds a dish's missing ingredients; returns how many weren't on the list yet.
+function addToShoppingList(dishName, names) {
+  let added = 0;
+  for (const name of names) {
+    const existing = shoppingList.find((item) => item.name === name);
+    if (existing) {
+      if (!existing.dishes.includes(dishName)) {
+        existing.dishes.push(dishName);
+      }
+    } else {
+      shoppingList.push({ name, dishes: [dishName], bought: false });
+      added += 1;
+    }
+  }
+  saveShoppingList();
+  return added;
+}
+
+function renderShoppingList() {
+  shoppingListElement.replaceChildren(
+    ...(shoppingList.length === 0
+      ? [el("li", "profile-empty", "Nothing to buy. In a recipe, press \"🛒 Add missing to shopping list\".")]
+      : shoppingList.map((item) => {
+          const row = el("li", "shopping-item");
+          const label = el("label", "shopping-label");
+          const box = el("input");
+          box.type = "checkbox";
+          box.checked = item.bought;
+          box.addEventListener("change", () => {
+            item.bought = box.checked;
+            saveShoppingList();
+          });
+          label.append(box, el("span", "shopping-name", item.name), el("span", "shopping-for", ` · for ${item.dishes.join(", ")}`));
+          const remove = el("button", "shopping-remove", "✕");
+          remove.type = "button";
+          remove.setAttribute("aria-label", `Remove ${item.name} from the shopping list`);
+          remove.addEventListener("click", () => {
+            shoppingList = shoppingList.filter((other) => other !== item);
+            saveShoppingList();
+          });
+          row.append(label, remove);
+          return row;
+        })),
+  );
+  const bought = shoppingList.filter((item) => item.bought).length;
+  shoppingDone.hidden = bought === 0;
+  shoppingDone.textContent = `Done shopping: add ${bought} to my ingredients`;
+}
+
+shoppingDone.addEventListener("click", async () => {
+  const bought = shoppingList.filter((item) => item.bought).map((item) => item.name);
+  shoppingList = shoppingList.filter((item) => !item.bought);
+  saveShoppingList();
+  if (searchMode !== "ingredients") {
+    setSearchMode("ingredients");
+  }
+  await addIngredients(bought);
+});
+
+// 🔗 Share a dish: a link like …/?dish=tomato-egg opens the app straight onto that recipe.
+// Ids: our cookbook's own ("tomato-egg"), "mealdb-52772", or "dummyjson-5".
+function shareLink(result) {
+  return `${location.origin}${location.pathname}?dish=${encodeURIComponent(result.id)}`;
+}
+
+function shareButtonFor(result) {
+  const button = el("button", "share-button", "🔗 Share");
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    const link = shareLink(result);
+    // Phones get their own share menu; computers copy the link.
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: result.name, text: `${result.name}, on What Can I Cook?`, url: link });
+      } catch {
+        // Closing the share menu without sharing is fine.
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      button.textContent = "✓ Link copied";
+    } catch {
+      // Copying can be blocked; show the link so it can be copied by hand.
+      const field = el("input", "share-link");
+      field.readOnly = true;
+      field.value = link;
+      field.setAttribute("aria-label", "Link to this dish");
+      button.replaceWith(field);
+      field.select();
+    }
+  });
+  return button;
+}
+
+function sharedDishId() {
+  return new URLSearchParams(location.search).get("dish");
+}
+
+// The dish with this id, from our cookbook or online, or null if it can't be found.
+async function findDishById(id) {
+  const localKeys = userIngredients.map((ingredient) => ingredient.localKey).filter(Boolean);
+  const recipe = RECIPES.find((item) => item.id === id);
+  if (recipe) {
+    return localToResult(matchRecipe(recipe, INGREDIENTS, localKeys));
+  }
+  try {
+    const mealDbId = /^mealdb-(\d+)$/.exec(id)?.[1];
+    if (mealDbId) {
+      const meal = (await fetchMealDb(`lookup.php?i=${mealDbId}`)).meals?.[0];
+      return meal ? mealToResult(meal, userIngredients) : null;
+    }
+    const dummyId = /^dummyjson-(\d+)$/.exec(id)?.[1];
+    if (dummyId) {
+      const found = (await loadDummyJsonRecipes()).find((item) => String(item.id) === dummyId);
+      return found ? dummyToResult(found, userIngredients) : null;
+    }
+  } catch {
+    // Offline or the site is down: treated as not found.
+  }
+  return null;
+}
+
+async function openSharedDish() {
+  const id = sharedDishId();
+  // Tidy the address, so reloading doesn't open the dish again.
+  history.replaceState(null, "", location.pathname);
+  const dish = await findDishById(id);
+  if (dish) {
+    openRecipe(dish);
+  } else {
+    showMessage("Couldn't find the shared dish. The link may be broken, or you may be offline.");
+  }
+}
+
+// The button in a recipe: only when the dish is missing something for today's ingredients.
+function shoppingButton(result) {
+  if (!result.missingLabels || result.missingLabels.length === 0) {
+    return null;
+  }
+  const button = el("button", "shopping-add", "🛒 Add missing to shopping list");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    const added = addToShoppingList(result.name, result.missingLabels);
+    button.textContent = added > 0 ? `✓ Added ${added} item${added === 1 ? "" : "s"} to your shopping list` : "✓ Already on your shopping list";
+    button.disabled = true;
+  });
+  return button;
+}
+
 function renderProfile() {
   renderKitchen();
+  renderShoppingList();
   profileFavorites.replaceChildren(
     ...(favorites.length === 0
       ? [el("p", "profile-empty", "No favorites yet. Tap ♡ on any dish to save it here.")]
@@ -1540,6 +1804,9 @@ renderHomeLine();
 renderDietLine();
 render();
 loadKitchenIntoList();
-if (homeArea === null) {
+// A shared link goes straight to its recipe; the first-visit welcome can wait for next time.
+if (sharedDishId()) {
+  openSharedDish();
+} else if (homeArea === null) {
   openWelcome();
 }

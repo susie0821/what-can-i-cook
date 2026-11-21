@@ -33,17 +33,10 @@
           <div id="kitchen-list" class="kitchen-list"></div>
         </section>
         <section>
-          <h3>🤖 Meal planner</h3>
-          <p class="profile-note">Ask AI (Claude) to plan meals from your fridge, favorites, and history.</p>
-          <div id="planner-suggestions" class="planner-suggestions"></div>
-          <div id="planner-log" class="planner-log" aria-live="polite"></div>
-          <form id="planner-form" class="ingredient-form kitchen-form planner-form">
-            <label for="planner-input" class="visually-hidden">Ask the meal planner</label>
-            <input id="planner-input" type="text" placeholder="e.g. plan 3 light dinners" autocomplete="off" maxlength="2000" />
-            <button type="submit" id="planner-send">Ask</button>
-          </form>
-          <p id="planner-status" class="kitchen-message" role="status"></p>
-          <button type="button" id="planner-reset" class="link-button" hidden>Start over</button>
+          <h3>🛒 Shopping list</h3>
+          <p class="profile-note">Tick what you've bought, then press Done shopping to add it to your ingredients.</p>
+          <ul id="shopping-list" class="shopping-list"></ul>
+          <button type="button" id="shopping-done" class="primary-button shopping-done" hidden>Done shopping</button>
         </section>
         <section>
           <h3>♥ My favorites</h3>
@@ -91,7 +84,9 @@
         <p class="staples-note">Salt, sugar, cooking oil, water, and pepper are assumed. You don't need to add them.</p>
       </section>
 
-      <section aria-labelledby="results-heading">
+      <button type="button" id="results-reopen" class="results-reopen" hidden></button>
+      <section id="results-section" aria-labelledby="results-heading" hidden>
+        <button type="button" id="results-close" class="close-button results-close" aria-label="Close the dishes window">✕</button>
         <h2 id="results-heading">Dishes you can make</h2>
         <div id="meal-tabs" class="meal-tabs" role="group" aria-label="Show dishes for"></div>
         <div id="results"></div>
@@ -184,7 +179,6 @@
     <script src="app.js"></script>
     <script src="cooking.js"></script>
     <script src="receipt.js"></script>
-    <script src="planner.js"></script>
     <script src="festivals.js"></script>
     <script src="pixel-rain.js"></script>
     <script src="install.js"></script>

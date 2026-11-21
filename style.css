@@ -1650,62 +1650,6 @@ dialog.profile-panel[open] {
   gap: 8px;
 }
 
-/* 🤖 Meal planner: suggestion chips, the chat, and dish names that open recipes. */
-.planner-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.planner-suggestion {
-  text-align: left;
-}
-
-.planner-log {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 50vh;
-  overflow-y: auto;
-  margin-bottom: 10px;
-}
-
-.planner-log:empty {
-  display: none;
-}
-
-.planner-message {
-  padding: 8px 12px;
-  border-radius: 10px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.planner-question {
-  align-self: flex-end;
-  max-width: 85%;
-  background: var(--accent);
-  color: #fffcf7;
-}
-
-.planner-reply {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.planner-dish {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-weight: bold;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* The pixel fridge (drawn in pixel-rain.js) on the heading and on fridge chips. */
 .fridge-icon {
   display: inline-block;
@@ -1724,6 +1668,97 @@ dialog.profile-panel[open] {
 
 /* "✓ I made this" next to the favorite button in a recipe. */
 /* "Undo" next to "Added to your history", for a mistouch: quiet, but big enough to tap. */
+/* "🔗 Share" in a recipe, styled like the shopping list button; if copying is blocked,
+   the link shows in a box instead. */
+.share-link {
+  min-width: 0;
+  flex: 1 1 260px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* "🛒 Add missing to shopping list" in a recipe, next to "I made this". */
+.share-button,
+.shopping-add {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.share-button:hover,
+.shopping-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.shopping-add:disabled {
+  cursor: default;
+  color: var(--good);
+  border-color: var(--good);
+}
+
+/* 🛒 The shopping list in My profile. */
+.shopping-list {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.shopping-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.shopping-label input {
+  width: 1.1em;
+  height: 1.1em;
+  accent-color: var(--accent);
+}
+
+.shopping-for {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.shopping-remove {
+  min-width: 32px;
+  min-height: 32px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.shopping-remove:hover {
+  color: var(--accent);
+}
+
+.shopping-done[hidden] {
+  display: none;
+}
+
 .made-undo {
   padding: 6px 10px;
   border: none;
@@ -1831,6 +1866,65 @@ dialog.profile-panel[open] {
   100% { transform: translateY(-14px); opacity: 0; }
 }
 
+/* "Dishes you can make" as a big window that drops down when a search starts, with
+   no dark cover. Its edges (left, right, top, height) are set in app.js (sizeResultsWindow)
+   to fit between the festival card and My profile. */
+#results-section {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+}
+
+#results-section[hidden] {
+  display: none;
+}
+
+/* The ✕ stays in the window's top-right corner while its dishes scroll. */
+.results-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 1;
+  background: var(--surface);
+}
+
+/* After closing: a small button at the top brings the window back. */
+.results-reopen {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  font: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fffcf7;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.results-reopen[hidden] {
+  display: none;
+}
+
+/* The window drops down from the top as it appears. */
+.results-appear {
+  animation: results-appear 0.35s ease-out both;
+}
+
+@keyframes results-appear {
+  from { opacity: 0; transform: translateY(-24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* A dish the search hasn't shown before fades in and drifts up a little (app.js decides
    which; dishes already on screen never move). */
 .card-fade-in {
@@ -1865,6 +1959,7 @@ dialog.profile-panel[open] {
   }
 
   .alarm-clock,
+  .results-appear,
   .card-fade-in,
   .chip-pop,
   dialog.profile-panel[open],
