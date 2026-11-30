@@ -9,11 +9,14 @@
   --good: #3d6b47;
   --bad: #9b2c22;
   --shadow: 0 10px 30px -18px rgba(60, 35, 15, 0.35);
-  --serif: "Times New Roman", Times, serif;
+  --body-font: "Times New Roman", Times, serif;
+  color-scheme: light;
 }
 
+/* Night colors: when the computer is in dark mode, unless the day/night button chose day
+   (data-theme="light"), and whenever the button chose night (theme.js). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #15120f;
     --surface: #1e1a16;
     --text: #efe7dc;
@@ -24,7 +27,22 @@
     --good: #8cc29a;
     --bad: #f0907f;
     --shadow: none;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #15120f;
+  --surface: #1e1a16;
+  --text: #efe7dc;
+  --muted: #a89c8e;
+  --accent: #d98b6f;
+  --accent-soft: #3a2620;
+  --border: #352e27;
+  --good: #8cc29a;
+  --bad: #f0907f;
+  --shadow: none;
+  color-scheme: dark;
 }
 
 * {
@@ -35,15 +53,25 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--serif);
+  font-family: var(--body-font);
   font-size: 18px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
 button,
-input {
-  font-family: var(--serif);
+input,
+textarea,
+select {
+  font-family: var(--body-font);
+}
+
+/* No italic text anywhere (Shuchen's choice), including emphasis and typing hints. */
+em,
+i,
+cite,
+::placeholder {
+  font-style: normal;
 }
 
 .site-header,
@@ -173,7 +201,6 @@ h1::after {
   max-width: 34em;
   margin: 18px auto 36px;
   color: var(--muted);
-  font-style: italic;
   font-size: 1.1rem;
 }
 
@@ -198,7 +225,8 @@ h2 {
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 20px;
-  font-size: 0.9rem;
+  /* A little bigger (Shuchen, 2026-11-27; was 0.9rem). */
+  font-size: 1rem;
   line-height: 1.45;
   box-shadow: var(--shadow);
 }
@@ -217,9 +245,9 @@ h2 {
     left: 16px;
     z-index: 5;
     /* As wide as the space beside the centered search box (848px) allows, keeping 16px from
-       the screen edge and 24px from the box, up to 320px. */
+       the screen edge and 24px from the box, up to 360px (320px until Shuchen asked for a little bigger). */
     box-sizing: border-box;
-    width: min(320px, calc((100vw - 848px) / 2 - 40px));
+    width: min(360px, calc((100vw - 848px) / 2 - 40px));
     max-height: calc(100vh - 56px);
     overflow-y: auto;
     margin-bottom: 0;
@@ -306,7 +334,6 @@ h2 {
 }
 
 .ingredient-form input::placeholder {
-  font-style: italic;
   color: var(--muted);
 }
 
@@ -338,7 +365,6 @@ h2 {
   min-height: 1.6em;
   margin: 8px 0;
   color: var(--bad);
-  font-style: italic;
   font-size: 0.98rem;
 }
 
@@ -351,7 +377,6 @@ h2 {
 
 .quick-label {
   color: var(--muted);
-  font-style: italic;
   margin-right: 4px;
 }
 
@@ -400,7 +425,6 @@ h2 {
   padding-top: 14px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-style: italic;
   font-size: 0.92rem;
 }
 
@@ -408,13 +432,11 @@ h2 {
   margin: 26px 0 14px;
   font-size: 1.15rem;
   font-weight: 400;
-  font-style: italic;
   color: var(--muted);
 }
 
 .empty-state {
   color: var(--muted);
-  font-style: italic;
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 36px 24px;
@@ -460,7 +482,6 @@ h2 {
 .card-meta {
   margin: 0 0 8px;
   color: var(--muted);
-  font-style: italic;
   font-size: 0.95rem;
 }
 
@@ -476,7 +497,6 @@ h2 {
 
 .card-ready {
   color: var(--good);
-  font-style: italic;
   font-size: 0.95rem;
 }
 
@@ -534,7 +554,6 @@ dialog::backdrop {
   margin: 20px 0 8px;
   padding: 4px 0 4px 18px;
   border-left: 2px solid var(--accent);
-  font-style: italic;
   font-size: 1.08rem;
 }
 
@@ -581,7 +600,6 @@ dialog::backdrop {
 
 .optional-tag {
   font-size: 0.85rem;
-  font-style: italic;
   color: var(--muted);
 }
 
@@ -596,7 +614,6 @@ dialog::backdrop {
 
 .step-list li::marker {
   color: var(--accent);
-  font-style: italic;
 }
 
 .detail-tip {
@@ -604,7 +621,6 @@ dialog::backdrop {
   padding: 16px 20px;
   background: var(--accent-soft);
   border-radius: 2px;
-  font-style: italic;
 }
 
 .detail-tip strong {
@@ -626,10 +642,6 @@ dialog::backdrop {
 
   .pixel-sprite-medium {
     --sprite-size: 32px;
-  }
-
-  .site-header {
-    padding-top: 72px;
   }
 
   .pantry {
@@ -658,7 +670,6 @@ dialog::backdrop {
 .search-status {
   margin: 0 0 4px;
   color: var(--muted);
-  font-style: italic;
 }
 
 .card-image {
@@ -689,7 +700,6 @@ dialog::backdrop {
 .detail-links {
   margin: 24px 0 0;
   color: var(--muted);
-  font-style: italic;
   font-size: 0.95rem;
 }
 
@@ -704,7 +714,6 @@ dialog::backdrop {
   padding: 20px 16px 40px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-style: italic;
   font-size: 0.92rem;
   text-align: center;
 }
@@ -714,7 +723,6 @@ dialog::backdrop {
   list-style: none;
   counter-increment: list-item 0;
   margin: 18px 0 6px -1.6em;
-  font-style: italic;
   color: var(--accent);
 }
 
@@ -794,7 +802,6 @@ dialog::backdrop {
 .welcome-note {
   margin: 0 0 8px;
   color: var(--muted);
-  font-style: italic;
 }
 
 .welcome-label {
@@ -854,7 +861,6 @@ dialog::backdrop {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 400;
-  font-style: italic;
   color: var(--accent);
 }
 
@@ -896,7 +902,6 @@ dialog::backdrop {
   min-height: 1.2em;
   margin: 0;
   color: var(--bad);
-  font-style: italic;
   font-size: 0.95rem;
 }
 
@@ -1028,7 +1033,6 @@ dialog::backdrop {
 
 .calorie-note {
   color: var(--muted);
-  font-style: italic;
   font-size: 0.9rem;
 }
 
@@ -1056,7 +1060,6 @@ dialog::backdrop {
 
 .fridge-button-note {
   font-size: 0.92rem;
-  font-style: italic;
   color: var(--muted);
 }
 
@@ -1189,7 +1192,6 @@ dialog::backdrop {
 
 .filter-note {
   font-size: 0.88rem;
-  font-style: italic;
   opacity: 0.85;
 }
 
@@ -1304,7 +1306,6 @@ dialog::backdrop {
   min-height: 1.2em;
   margin: 6px 0 0;
   color: var(--muted);
-  font-style: italic;
   font-size: 0.92rem;
 }
 
@@ -1371,7 +1372,6 @@ dialog::backdrop {
 
 .cooking-heading {
   margin: 28px 0 0;
-  font-style: italic;
   color: var(--accent);
 }
 
@@ -1514,7 +1514,6 @@ dialog::backdrop {
   margin: -12px 0 28px;
   color: var(--muted);
   font-size: 0.95rem;
-  font-style: italic;
 }
 
 /* Profile: a round button at the top right, and a panel that slides in from the right. */
@@ -1529,8 +1528,11 @@ dialog::backdrop {
   background: var(--surface);
   box-shadow: var(--shadow);
   padding: 0 16px 0 7px;
+  /* A little wider than its text so the Community button under it (same width) isn't cramped. */
+  min-width: 170px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   font: inherit;
   font-size: 1.15rem;
@@ -1538,8 +1540,73 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-.profile-button:hover {
+.profile-button:hover,
+.community-button:hover {
   border-color: var(--accent);
+}
+
+/* ☀️🌙 The day/night button: small and round, just left of My profile (theme.js). */
+.theme-button {
+  position: fixed;
+  top: 16px;
+  right: calc(16px + var(--profile-width, 170px) + 10px);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.theme-button:hover {
+  border-color: var(--accent);
+}
+
+.theme-button .pixel-icon {
+  width: 30px;
+  height: 30px;
+}
+
+/* Two classes, so these beat the general .pixel-icon rule further down (its background
+   shorthand would otherwise clear the picture). */
+.pixel-icon.icon-sun {
+  background-image: var(--sun-icon);
+}
+
+.pixel-icon.icon-moon {
+  background-image: var(--moon-icon);
+}
+
+/* 👥 Community: a smaller round button right under My profile (Shuchen asked for its own place). */
+.community-button {
+  position: fixed;
+  /* 20px below My profile (Shuchen asked for a little lower; was 10px). */
+  top: 84px;
+  right: 16px;
+  z-index: 5;
+  /* The same size as My profile, lined up under it (Shuchen's choice). Its width is measured
+     in app.js (measureProfileButton). */
+  box-sizing: border-box;
+  width: var(--profile-width, auto);
+  height: 48px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: 1.15rem;
+  color: var(--accent);
+  cursor: pointer;
 }
 
 /* The pixel chef on the profile button (pixel-rain.js). */
@@ -1588,7 +1655,6 @@ dialog.profile-panel[open] {
   margin: -6px 0 10px;
   color: var(--muted);
   font-size: 0.9rem;
-  font-style: italic;
 }
 
 .profile-item {
@@ -1623,7 +1689,6 @@ dialog.profile-panel[open] {
 .profile-empty {
   margin: 0;
   color: var(--muted);
-  font-style: italic;
 }
 
 /* "Always in my fridge": a small add box and the saved ingredients as chips. */
@@ -1641,7 +1706,6 @@ dialog.profile-panel[open] {
   margin: 6px 0;
   color: var(--bad);
   font-size: 0.9rem;
-  font-style: italic;
 }
 
 .kitchen-list {
@@ -1660,6 +1724,76 @@ dialog.profile-panel[open] {
   image-rendering: pixelated;
 }
 
+/* The other pixel icons (drawn in pixel-rain.js), in place of emoji. */
+.pixel-icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.2em;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.icon-salad {
+  background-image: var(--salad-icon);
+}
+
+.icon-notebook {
+  background-image: var(--notebook-icon);
+}
+
+.icon-bag {
+  background-image: var(--bag-icon);
+}
+
+.icon-heart {
+  background-image: var(--heart-icon);
+}
+
+.icon-clock {
+  background-image: var(--clock-icon);
+}
+
+.icon-heart-empty {
+  background-image: var(--heart-empty-icon);
+}
+
+.icon-bowl {
+  background-image: var(--bowl-icon);
+}
+
+.icon-book {
+  background-image: var(--book-icon);
+}
+
+.icon-plane {
+  background-image: var(--plane-icon);
+}
+
+.icon-search {
+  background-image: var(--search-icon);
+}
+
+.icon-receipt {
+  background-image: var(--receipt-icon);
+}
+
+.icon-trash {
+  background-image: var(--trash-icon);
+}
+
+.icon-pencil {
+  background-image: var(--pencil-icon);
+}
+
+.icon-tick {
+  background-image: var(--tick-icon);
+}
+
+.icon-comment {
+  background-image: var(--comment-icon);
+}
+
 /* In the main ingredient list, fridge ingredients are lighter than the ones typed today. */
 .chip-have.chip-always {
   background: var(--accent-soft);
@@ -1668,6 +1802,91 @@ dialog.profile-panel[open] {
 
 /* "✓ I made this" next to the favorite button in a recipe. */
 /* "Undo" next to "Added to your history", for a mistouch: quiet, but big enough to tap. */
+/* ✍️ My recipes: the "Add a recipe" form, and the list in My profile with 🗑 Delete. */
+.my-recipe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+}
+
+.my-recipe-field input,
+.my-recipe-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.my-recipe-field textarea {
+  resize: vertical;
+}
+
+.my-recipe-row {
+  display: flex;
+  gap: 12px;
+}
+
+.my-recipe-row .my-recipe-field {
+  flex: 1;
+}
+
+.my-recipe-add {
+  margin-top: 10px;
+}
+
+.my-recipe-row-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.my-recipe-row-item .profile-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* History rows: the dish, with a ♡ at the right to add it to My favorites. */
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-row .profile-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-favorite {
+  min-width: 40px;
+  min-height: 40px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.history-favorite:hover {
+  transform: scale(1.1);
+}
+
+.my-recipe-edit,
+.my-recipe-delete {
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  background: none;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
 /* "🔗 Share" in a recipe, styled like the shopping list button; if copying is blocked,
    the link shows in a box instead. */
 .share-link {
@@ -1680,6 +1899,124 @@ dialog.profile-panel[open] {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
+}
+
+/* 🛒 The pixel sticky note under My profile (app.js, renderShoppingNote): yellow paper,
+   a thick pixel border, a hard shadow, a strip of tape, slightly tilted. Wide screens only;
+   narrower screens get a small one-line note beside My profile. */
+.shopping-note {
+  position: fixed;
+  /* Below My profile and the Community button. */
+  top: 150px;
+  right: 20px;
+  z-index: 6;
+  box-sizing: border-box;
+  width: 210px;
+  padding: 22px 14px 14px;
+  border: 3px solid #3b2f2f;
+  border-radius: 0;
+  background: #fff3a8;
+  box-shadow: 5px 5px 0 #3b2f2f;
+  color: #3b2f2f;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  text-align: left;
+  transform: rotate(2deg);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.shopping-note:hover,
+.shopping-note:focus-visible {
+  transform: rotate(0deg) translateY(-2px);
+}
+
+.shopping-note[hidden] {
+  display: none;
+}
+
+/* Opened from the note, My profile leaves out My favorites and History. */
+.profile-panel.from-note .profile-extra {
+  display: none;
+}
+
+.note-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 60px;
+  height: 14px;
+  background: rgba(242, 193, 78, 0.8);
+  border: 2px solid rgba(59, 47, 47, 0.35);
+  transform: translateX(-50%) rotate(-4deg);
+}
+
+.note-title {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+/* The tick is bigger than the pixel letters around it. */
+.note-title .pixel-icon {
+  width: 1.8em;
+  height: 1.8em;
+  vertical-align: -0.5em;
+}
+
+.note-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-item {
+  overflow-wrap: anywhere;
+}
+
+/* A little pixel tick box before each item; filled green once bought. */
+.note-item::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border: 2px solid #3b2f2f;
+  background: #fffdf2;
+  vertical-align: -1px;
+}
+
+.note-bought::before {
+  background: #3d6b47;
+}
+
+.note-more {
+  opacity: 0.7;
+}
+
+@media (max-width: 1359px) {
+  /* Room for My profile and the Community button under it, so the title doesn't run under them. */
+  .site-header {
+    padding-top: 142px;
+  }
+
+  .shopping-note {
+    top: 16px;
+    /* Left of My profile and the day/night button (48px wide, 10px apart). */
+    right: calc(16px + var(--profile-width, 170px) + 10px + 48px + 10px);
+    width: auto;
+    padding: 12px 12px 10px;
+    box-shadow: 3px 3px 0 #3b2f2f;
+  }
+
+  .note-title {
+    margin: 0;
+  }
+
+  .note-list {
+    display: none;
+  }
 }
 
 /* "🛒 Add missing to shopping list" in a recipe, next to "I made this". */
@@ -1755,8 +2092,21 @@ dialog.profile-panel[open] {
   color: var(--accent);
 }
 
-.shopping-done[hidden] {
+.shopping-done[hidden],
+.shopping-clear[hidden] {
   display: none;
+}
+
+/* Done shopping and Remove all side by side under the list. */
+.shopping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.shopping-clear {
+  min-height: 36px;
 }
 
 .made-undo {
@@ -1959,6 +2309,7 @@ dialog.profile-panel[open] {
   }
 
   .alarm-clock,
+  .shopping-note,
   .results-appear,
   .card-fade-in,
   .chip-pop,
@@ -1974,7 +2325,6 @@ dialog.profile-panel[open] {
 /* Scan a receipt: the reading status, and the window of dishes afterwards. */
 #receipt-status {
   color: var(--muted);
-  font-style: italic;
 }
 
 .receipt-results {
@@ -1989,12 +2339,10 @@ dialog.profile-panel[open] {
 .receipt-using {
   margin: -8px 0 18px;
   color: var(--muted);
-  font-style: italic;
 }
 
 .receipt-finding {
   font-size: 1.2rem;
-  font-style: italic;
   color: var(--accent);
 }
 
@@ -2019,3 +2367,232 @@ dialog.profile-panel[open] {
   cursor: pointer;
 }
 
+
+/* 👥 Community panel (first sketch): a share form and a feed of post cards. */
+.community-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.community-form input,
+.community-form textarea {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.community-form button {
+  align-self: flex-start;
+}
+
+.community-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.community-post {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.community-post-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.community-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: bold;
+}
+
+.community-who {
+  display: flex;
+  flex-direction: column;
+}
+
+.community-when {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.community-dish {
+  margin: 8px 0 4px;
+  font-size: 1.05rem;
+  font-weight: bold;
+}
+
+.community-note {
+  margin: 0 0 8px;
+}
+
+.community-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.community-like {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.community-like[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.community-form[hidden] {
+  display: none;
+}
+
+/* 💬 Comments under a Community post. */
+.community-comments {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.community-comment {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.community-comment-author {
+  font-weight: bold;
+}
+
+.community-comment-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.community-comment-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+/* Dish suggestions in the Community share form: pick one to link its recipe. */
+.community-suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-suggestion {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-top: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-suggestions li:first-child .community-suggestion {
+  border-top: 1px solid var(--border);
+}
+
+.community-suggestion:hover,
+.community-suggestion:focus-visible {
+  background: var(--bg);
+  border-color: var(--accent);
+}
+
+.community-suggestion-where {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.community-linked {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.community-linked:empty {
+  display: none;
+}
+
+/* The share form's dish picker: History and My recipes, each a short scrolling list. */
+.community-pick-heading {
+  margin: 0;
+  font-weight: bold;
+}
+
+.community-pick-group {
+  margin: 6px 0 0;
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+
+.community-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.community-pick {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-pick:hover {
+  border-color: var(--accent);
+}
+
+.community-pick[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  background: var(--bg);
+}
+
+.community-pick[aria-pressed="true"] .community-suggestion-where {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+/* The two chatting chefs on the Community button: drawn on a bigger grid than the profile chef,
+   so shown bigger to keep each chef about the same size. */
+.community-button .pixel-avatar {
+  width: 44px;
+  height: 44px;
+}

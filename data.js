@@ -44,6 +44,7 @@ const INGREDIENTS = {
   paprika: { label: "paprika", aliases: [] },
   parsley: { label: "parsley", aliases: [] },
   cucumber: { label: "cucumber", aliases: [] },
+  lettuce: { label: "lettuce", aliases: ["romaine", "iceberg lettuce"] },
   green_beans: { label: "green beans", aliases: ["green bean", "string beans", "string bean"] },
   garlic_chives: { label: "garlic chives", aliases: ["chinese chives", "chives"] },
   bok_choy: { label: "bok choy", aliases: ["pak choi", "baby bok choy"] },
@@ -90,7 +91,7 @@ const FRIDGE_CHECKLIST = [
 ];
 
 // Ingredients shown as one-tap buttons under the input box.
-const QUICK_PICKS = ["tomato", "egg", "potato", "green_onion", "rice", "chicken", "tofu", "cabbage", "bell_pepper", "noodles"];
+const QUICK_PICKS = ["tomato", "egg", "potato", "green_onion", "rice", "chicken", "tofu", "cabbage", "bell_pepper", "noodles", "lettuce"];
 
 // Each recipe has an area (its country, named the way TheMealDB names them) and
 // lists the meals it suits (breakfast, lunch, dinner, dessert). calories is a rough

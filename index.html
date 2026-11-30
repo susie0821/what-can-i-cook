@@ -14,9 +14,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
     <link rel="stylesheet" href="style.css" />
+    <!-- Day or night as chosen with the sun/moon button (theme.js), applied before the page
+         is drawn so it doesn't flash the other colors first. -->
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("what-can-i-cook-theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.documentElement.dataset.theme = savedTheme;
+        }
+      } catch {
+        // Storage blocked: follow the computer's setting.
+      }
+    </script>
   </head>
   <body>
     <button type="button" id="profile-button" class="profile-button" aria-label="Open my profile: fridge, favorites, and history"><span class="profile-button-text">My profile</span></button>
+    <button type="button" id="theme-button" class="theme-button"><span class="pixel-icon" aria-hidden="true"></span></button>
+    <button type="button" id="shopping-note" class="shopping-note" aria-label="Shopping list: open My profile" hidden></button>
     <dialog id="profile-dialog" class="profile-panel" aria-labelledby="profile-title">
       <div class="profile-view">
         <button type="button" id="profile-close" class="close-button" aria-label="Close my profile">✕</button>
@@ -33,20 +47,54 @@
           <div id="kitchen-list" class="kitchen-list"></div>
         </section>
         <section>
-          <h3>🛒 Shopping list</h3>
+          <h3><span class="pixel-icon icon-notebook" aria-hidden="true"></span> My recipes</h3>
+          <p class="profile-note">Family dishes or your own ideas. They show up in your searches.</p>
+          <div id="my-recipes"></div>
+          <button type="button" id="my-recipe-add" class="primary-button my-recipe-add">+ Add a recipe</button>
+        </section>
+        <section>
+          <h3><span class="pixel-icon icon-bag" aria-hidden="true"></span> Shopping list</h3>
           <p class="profile-note">Tick what you've bought, then press Done shopping to add it to your ingredients.</p>
           <ul id="shopping-list" class="shopping-list"></ul>
-          <button type="button" id="shopping-done" class="primary-button shopping-done" hidden>Done shopping</button>
+          <div class="shopping-actions">
+            <button type="button" id="shopping-done" class="primary-button shopping-done" hidden>Done shopping</button>
+            <button type="button" id="shopping-clear" class="link-button shopping-clear" hidden>Remove all</button>
+          </div>
         </section>
-        <section>
-          <h3>♥ My favorites</h3>
+        <section class="profile-extra">
+          <h3><span class="pixel-icon icon-heart" aria-hidden="true"></span> My favorites</h3>
           <div id="profile-favorites"></div>
         </section>
-        <section>
-          <h3>🕘 History</h3>
+        <section class="profile-extra">
+          <h3><span class="pixel-icon icon-clock" aria-hidden="true"></span> History</h3>
           <p class="profile-note">Recipes you've made, newest first.</p>
           <div id="profile-history"></div>
         </section>
+      </div>
+    </dialog>
+    <button type="button" id="community-button" class="community-button" aria-label="Open the community: dishes other people cooked">Community</button>
+    <dialog id="community-dialog" class="profile-panel" aria-labelledby="community-title">
+      <div class="profile-view">
+        <button type="button" id="community-close" class="close-button" aria-label="Close the community">✕</button>
+        <h2 id="community-title">Community</h2>
+        <p class="profile-note community-intro">See what other people cooked. Preview: these posts are samples, and your posts stay on this device for now.</p>
+        <button type="button" id="community-share" class="primary-button">+ Share a dish I made</button>
+        <form id="community-form" class="community-form" hidden>
+          <p class="community-pick-heading">Pick the dish you made:</p>
+          <h4 class="community-pick-group"><span class="pixel-icon icon-clock" aria-hidden="true"></span> From History</h4>
+          <div id="community-pick-history" class="community-pick-list"></div>
+          <h4 class="community-pick-group"><span class="pixel-icon icon-notebook" aria-hidden="true"></span> From My recipes</h4>
+          <div id="community-pick-mine" class="community-pick-list"></div>
+          <label for="community-dish">Or type a dish name</label>
+          <input id="community-dish" type="text" placeholder="Start typing, e.g. tomato" autocomplete="off" />
+          <ul id="community-suggestions" class="community-suggestions" aria-label="Dishes you can link"></ul>
+          <p id="community-linked" class="community-linked" role="status"></p>
+          <label for="community-note">A few words (optional)</label>
+          <textarea id="community-note" rows="2" placeholder="How did it go?"></textarea>
+          <button type="submit" class="primary-button">Post</button>
+        </form>
+        <p id="community-message" class="kitchen-message" role="status"></p>
+        <div id="community-feed" class="community-feed"></div>
       </div>
     </dialog>
     <header class="site-header">
@@ -63,7 +111,7 @@
       <section class="pantry" aria-labelledby="pantry-heading">
         <h2 id="pantry-heading">Your ingredients</h2>
         <button type="button" id="fridge-button" class="fridge-button">What's in My Fridge? <span class="fridge-button-note">Snap a photo and tick what you have</span></button>
-        <button type="button" id="receipt-button" class="fridge-button">🧾 Scan a Receipt <span class="fridge-button-note">Cook with what you just bought</span></button>
+        <button type="button" id="receipt-button" class="fridge-button"><span><span class="pixel-icon icon-receipt" aria-hidden="true"></span> Scan a Receipt</span> <span class="fridge-button-note">Cook with what you just bought</span></button>
         <div class="search-mode" role="group" aria-label="Search by">
           <button type="button" class="mode-tab" data-mode="ingredients" aria-pressed="true">By ingredients</button>
           <button type="button" class="mode-tab" data-mode="name" aria-pressed="false">By dish name</button>
@@ -97,6 +145,41 @@
       Online recipes and photos from <a href="https://www.themealdb.com" target="_blank" rel="noopener">TheMealDB</a> and <a href="https://dummyjson.com/docs/recipes" target="_blank" rel="noopener">DummyJSON</a>.
     </footer>
 
+    <dialog id="my-recipe-dialog" class="fridge-dialog" aria-labelledby="my-recipe-title">
+      <form id="my-recipe-form" class="fridge my-recipe-form" novalidate>
+        <h2 id="my-recipe-title">Add your own recipe</h2>
+        <p class="welcome-note">It's saved in this browser and shows up in your searches like any other dish.</p>
+        <label class="my-recipe-field">Name
+          <input id="my-recipe-name" type="text" maxlength="80" placeholder="Grandma's egg fried rice" />
+        </label>
+        <input id="my-recipe-photo" type="file" accept="image/*" class="visually-hidden" />
+        <label for="my-recipe-photo" class="photo-picker">Add a photo (optional)</label>
+        <img id="my-recipe-preview" class="fridge-preview" alt="Your dish photo" hidden />
+        <button type="button" id="my-recipe-remove-photo" class="link-button" hidden>Remove photo</button>
+        <label class="my-recipe-field">Ingredients, one per line
+          <textarea id="my-recipe-ingredients" rows="5" placeholder="2 eggs&#10;1 cup cooked rice&#10;1 tbsp soy sauce"></textarea>
+        </label>
+        <label class="my-recipe-field">Steps, one per line
+          <textarea id="my-recipe-steps" rows="5" placeholder="Scramble the eggs and set them aside.&#10;Fry the rice for 3 minutes, then add the eggs."></textarea>
+        </label>
+        <div class="my-recipe-row">
+          <label class="my-recipe-field">Serves
+            <input id="my-recipe-servings" type="number" min="1" max="20" value="1" />
+          </label>
+          <label class="my-recipe-field">Minutes (optional)
+            <input id="my-recipe-minutes" type="number" min="1" max="1440" />
+          </label>
+        </div>
+        <label class="my-recipe-field">A note about the dish (optional)
+          <textarea id="my-recipe-about" rows="2" maxlength="300" placeholder="e.g. The way Grandma made it on Sundays."></textarea>
+        </label>
+        <p id="my-recipe-message" class="home-message" role="status"></p>
+        <div class="welcome-actions">
+          <button type="submit" id="my-recipe-save" class="primary-button">Save recipe</button>
+          <button type="button" id="my-recipe-cancel" class="link-button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="diet-dialog" class="fridge-dialog" aria-labelledby="diet-title">
       <form id="diet-form" class="fridge">
         <h2 id="diet-title">Dietary needs</h2>
@@ -176,10 +259,13 @@
     <script src="mealdb.js"></script>
     <script src="dummyjson.js"></script>
     <script src="stories.js"></script>
+    <script src="myrecipes.js"></script>
     <script src="app.js"></script>
     <script src="cooking.js"></script>
     <script src="receipt.js"></script>
     <script src="festivals.js"></script>
+    <script src="community.js"></script>
+    <script src="theme.js"></script>
     <script src="pixel-rain.js"></script>
     <script src="install.js"></script>
   </body>

@@ -170,10 +170,9 @@ function cookedDateText(time) {
 function detailFavoriteButton(result) {
   const button = favoriteButton(result, "detail-favorite");
   const saved = isFavorite(result.id);
-  button.replaceChildren(
-    el("span", "favorite-heart", saved ? "♥" : "♡"),
-    el("span", null, saved ? "Saved to favorites" : "Save to favorites"),
-  );
+  const heart = heartIcon(saved);
+  heart.classList.add("favorite-heart");
+  button.replaceChildren(heart, el("span", null, saved ? " Saved to favorites" : " Save to favorites"));
   return button;
 }
 
@@ -210,6 +209,18 @@ function el(tag, className, text) {
     node.textContent = text;
   }
   return node;
+}
+
+// One of the pixel icons drawn in pixel-rain.js (salad, notebook, bag, heart, clock), used in place of an emoji.
+function pixelIcon(name) {
+  const icon = el("span", `pixel-icon icon-${name}`);
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
+
+// A full pixel heart for a saved dish, an empty one otherwise.
+function heartIcon(saved) {
+  return pixelIcon(saved ? "heart" : "heart-empty");
 }
 
 function labelOf(key) {
@@ -369,15 +380,22 @@ function renderQuickPicks() {
   }
 }
 
-// Chips already on screen, so only a newly added one pops in (the list is redrawn on every change).
-let chipsOnScreen = new Set();
+// When each chip on screen first appeared, so only a newly added one pops in. The list is
+// redrawn on every change (a search starting redraws it right away), so a chip redrawn
+// mid-pop carries on from where it was instead of losing its pop.
+const CHIP_POP_MS = 350;
+let chipsOnScreen = new Map();
 
 function renderHaveList() {
   haveList.replaceChildren();
+  const now = performance.now();
   for (const { label, always } of userIngredients) {
     const button = el("button", always ? "chip chip-have chip-always" : "chip chip-have", `${label} ✕`);
-    if (!chipsOnScreen.has(label)) {
+    const appearedAt = chipsOnScreen.get(label) ?? now;
+    const elapsed = now - appearedAt;
+    if (elapsed < CHIP_POP_MS) {
       button.classList.add("chip-pop");
+      button.style.animationDelay = `-${Math.round(elapsed)}ms`;
     }
     button.type = "button";
     button.setAttribute(
@@ -393,7 +411,7 @@ function renderHaveList() {
     button.addEventListener("click", () => removeIngredient(label));
     haveList.append(button);
   }
-  chipsOnScreen = new Set(userIngredients.map((ingredient) => ingredient.label));
+  chipsOnScreen = new Map(userIngredients.map(({ label }) => [label, chipsOnScreen.get(label) ?? now]));
 }
 
 // Converts a ranked recipe from our own cookbook into the shared result shape.
@@ -475,7 +493,7 @@ function summarizeList(names, limit) {
 }
 
 // Where each dish came from, on its card and at the bottom of its recipe.
-const SOURCE_LABELS = { local: "From our cookbook", mealdb: "From TheMealDB", dummyjson: "From DummyJSON" };
+const SOURCE_LABELS = { local: "From our cookbook", mealdb: "From TheMealDB", dummyjson: "From DummyJSON", mine: "My recipe" };
 const SOURCE_CREDITS = { mealdb: "Recipe from TheMealDB.", dummyjson: "Recipe from the DummyJSON sample recipes." };
 
 // "≈ 320 kcal per serving"; TheMealDB numbers are rougher, so they say so.
@@ -491,10 +509,11 @@ function calorieText(result) {
   return `≈ ${result.calories} kcal per serving${rough}`;
 }
 
-// The ♡/♥ button that saves a dish to favorites or removes it.
+// The heart button (empty or full) that saves a dish to favorites or removes it.
 function favoriteButton(result, className) {
   const saved = isFavorite(result.id);
-  const button = el("button", className, saved ? "♥" : "♡");
+  const button = el("button", className);
+  button.append(heartIcon(saved));
   button.type = "button";
   button.setAttribute("aria-pressed", String(saved));
   button.setAttribute("aria-label", saved ? `Remove ${result.name} from favorites` : `Save ${result.name} to favorites`);
@@ -538,7 +557,11 @@ function renderResultCard(result) {
     image.loading = "lazy";
     card.append(image);
   }
-  card.append(el("span", "card-source", SOURCE_LABELS[result.source]));
+  const source = el("span", "card-source", SOURCE_LABELS[result.source]);
+  if (result.source === "mine") {
+    source.prepend(pixelIcon("notebook"), " ");
+  }
+  card.append(source);
   if (result.beginner) {
     card.append(el("span", "card-badge", "Beginner friendly"));
   }
@@ -765,8 +788,12 @@ function openDietDialog() {
   dietDialog.showModal();
 }
 
-function filterToggle(label, note, isOn, onToggle) {
-  const toggle = el("button", "filter-toggle", isOn ? `✓ ${label}` : label);
+function filterToggle(label, note, isOn, onToggle, icon = null) {
+  const toggle = el("button", "filter-toggle", isOn ? "✓ " : "");
+  if (icon) {
+    toggle.append(pixelIcon(icon), " ");
+  }
+  toggle.append(label);
   toggle.type = "button";
   toggle.setAttribute("aria-pressed", String(isOn));
   toggle.append(el("span", "filter-note", note));
@@ -787,9 +814,9 @@ function renderFilters() {
     filterToggle("Quick", `Ready in ${QUICK_MINUTES} minutes or less`, quickOnly, () => {
       quickOnly = !quickOnly;
     }),
-    filterToggle("🥗 Light meals", `For fat loss: ${LIGHT_MEAL_KCAL} kcal or less, with protein, not fried`, lightOnly, () => {
+    filterToggle("Light meals", `For fat loss: ${LIGHT_MEAL_KCAL} kcal or less, with protein, not fried`, lightOnly, () => {
       lightOnly = !lightOnly;
-    }),
+    }, "salad"),
   );
   results.append(row);
 }
@@ -807,7 +834,8 @@ function renderMealTabs() {
     });
     mealTabs.append(button);
   }
-  const favoritesTab = el("button", "meal-tab favorites-tab", `♥ Favorites (${favorites.length})`);
+  const favoritesTab = el("button", "meal-tab favorites-tab");
+  favoritesTab.append(pixelIcon("heart"), ` Favorites (${favorites.length})`);
   favoritesTab.type = "button";
   favoritesTab.setAttribute("aria-pressed", String(selectedMeal === "favorites"));
   favoritesTab.addEventListener("click", () => {
@@ -820,7 +848,7 @@ function renderMealTabs() {
 // Saved dishes, newest first. Works without any ingredients entered.
 function drawFavorites() {
   if (favorites.length === 0) {
-    results.append(el("p", "empty-state", "No favorites yet. Tap ♡ on any dish to save it here."));
+    results.append(el("p", "empty-state", "No favorites yet. Tap the heart on any dish to save it here."));
     return;
   }
   results.append(el("p", "search-status", `${favorites.length} saved dish${favorites.length === 1 ? "" : "es"}.`));
@@ -867,7 +895,7 @@ function updateResultsWindow() {
   sizeResultsWindow();
   resultsReopen.hidden = !(canShow && resultsWindowClosed);
   const count = shownResults().length;
-  resultsReopen.textContent = `🍽 Show ${count} dish${count === 1 ? "" : "es"}`;
+  resultsReopen.replaceChildren(pixelIcon("bowl"), ` Show ${count} dish${count === 1 ? "" : "es"}`);
 }
 
 // The window's size (Shuchen drew it): when the festival card is in the top-left corner,
@@ -885,10 +913,16 @@ function sizeResultsWindow() {
   const pageWidth = document.documentElement.clientWidth;
   let left = RESULTS_WINDOW_GAP;
   let right = RESULTS_WINDOW_GAP;
-  let top = profile.bottom + RESULTS_WINDOW_GAP / 2;
+  // The Community button sits under My profile, so the window starts below it.
+  const community = document.getElementById("community-button").getBoundingClientRect();
+  let top = Math.max(profile.bottom, community.bottom) + RESULTS_WINDOW_GAP / 2;
   if (festivalInCorner) {
     left = festivalCard.getBoundingClientRect().right + RESULTS_WINDOW_GAP;
-    right = pageWidth - profile.left + RESULTS_WINDOW_GAP;
+    // Beside My profile, Community and the day/night button, and beside the shopping note when there is one.
+    const note = document.getElementById("shopping-note");
+    const themeButton = document.getElementById("theme-button").getBoundingClientRect();
+    const rightNeighbor = Math.min(profile.left, community.left, themeButton.left, note.hidden ? Infinity : note.getBoundingClientRect().left);
+    right = pageWidth - rightNeighbor + RESULTS_WINDOW_GAP;
     top = RESULTS_WINDOW_GAP;
   }
   Object.assign(resultsSection.style, {
@@ -988,7 +1022,7 @@ async function renderResults() {
   }
 
   const localKeys = userIngredients.map((ingredient) => ingredient.localKey).filter(Boolean);
-  const localResults = rankRecipes(RECIPES, INGREDIENTS, localKeys).map(localToResult);
+  const localResults = [...rankRecipes(RECIPES, INGREDIENTS, localKeys).map(localToResult), ...myRecipesForIngredients()];
   const searchable = userIngredients.filter((ingredient) => ingredient.mealDbNames.length > 0);
 
   renderResultList(localResults, SEARCHING_NOTE);
@@ -1189,7 +1223,8 @@ function openRecipe(result) {
   // Looked up by id, not stored on the result, so favorites saved earlier get stories too.
   const story = result.source === "local" ? DISH_STORIES[result.id] : null;
   if (story) {
-    const storyButton = el("button", "story-button", "📖 Story behind the dish");
+    const storyButton = el("button", "story-button");
+    storyButton.append(pixelIcon("book"), " Story behind the dish");
     storyButton.type = "button";
     storyButton.setAttribute("aria-expanded", "false");
     const storyPanel = el("p", "dish-story", story);
@@ -1261,7 +1296,7 @@ function openRecipe(result) {
     detail.append(tip);
   }
 
-  if (result.source !== "local") {
+  if (result.source in SOURCE_CREDITS) {
     const links = el("p", "detail-links");
     links.append(SOURCE_CREDITS[result.source]);
     for (const [url, text] of [
@@ -1303,8 +1338,10 @@ async function runNameSearch() {
     return;
   }
   const localKeys = userIngredients.map((ingredient) => ingredient.localKey).filter(Boolean);
-  const localResults = searchRecipesByName(RECIPES, nameQuery)
-    .map((recipe) => localToResult(matchRecipe(recipe, INGREDIENTS, localKeys)));
+  const localResults = [
+    ...searchRecipesByName(RECIPES, nameQuery).map((recipe) => localToResult(matchRecipe(recipe, INGREDIENTS, localKeys))),
+    ...myRecipesByName(nameQuery),
+  ];
   renderResultList(localResults, SEARCHING_NOTE);
   const online = await searchOnline(
     searchMealDbByName(nameQuery, userIngredients),
@@ -1506,6 +1543,7 @@ const SHOPPING_KEY = "what-can-i-cook-shopping";
 let shoppingList = loadShoppingList();
 const shoppingListElement = document.getElementById("shopping-list");
 const shoppingDone = document.getElementById("shopping-done");
+const shoppingClear = document.getElementById("shopping-clear");
 
 function loadShoppingList() {
   try {
@@ -1523,7 +1561,57 @@ function saveShoppingList() {
     // Storage can be blocked (private windows); the list then lasts until the page closes.
   }
   renderShoppingList();
+  renderShoppingNote();
 }
+
+// The pixel sticky note under My profile: the shopping list at a glance (Shuchen's idea).
+// It only exists while the list has items; clicking it opens My profile.
+const SHOPPING_NOTE_ITEMS = 5;
+const shoppingNote = document.getElementById("shopping-note");
+
+function renderShoppingNote() {
+  shoppingNote.hidden = shoppingList.length === 0;
+  if (shoppingNote.hidden) {
+    sizeResultsWindow();
+    return;
+  }
+  const items = shoppingList.slice(0, SHOPPING_NOTE_ITEMS).map((item) =>
+    el("li", item.bought ? "note-item note-bought" : "note-item", item.name),
+  );
+  const extra = shoppingList.length - SHOPPING_NOTE_ITEMS;
+  if (extra > 0) {
+    items.push(el("li", "note-more", `+${extra} more`));
+  }
+  const list = el("ul", "note-list");
+  list.append(...items);
+  // A green pixel tick and the count as the title (Shuchen's choice, in place of "TO BUY (3)").
+  const title = el("span", "note-title");
+  title.append(pixelIcon("tick"), ` ${shoppingList.length}`);
+  shoppingNote.replaceChildren(el("span", "note-tape"), title, list);
+  measureProfileButton();
+  // The big dishes window makes room for the note.
+  sizeResultsWindow();
+}
+
+// On narrow screens the note sits beside My profile, so it needs that button's width. It's
+// measured again once the page has loaded (the pixel chef is added later) and on resizing.
+function measureProfileButton() {
+  const profileWidth = document.getElementById("profile-button").getBoundingClientRect().width;
+  document.documentElement.style.setProperty("--profile-width", `${Math.round(profileWidth)}px`);
+}
+
+window.addEventListener("load", measureProfileButton);
+window.addEventListener("resize", measureProfileButton);
+document.fonts?.ready.then(measureProfileButton);
+
+// From the note, My profile leaves out My favorites and History (Shuchen's choice), so the
+// shopping list isn't followed by unrelated lists.
+shoppingNote.addEventListener("click", () => {
+  renderProfile();
+  profileDialog.classList.add("from-note");
+  profileDialog.showModal();
+  document.getElementById("shopping-list").scrollIntoView({ block: "start" });
+});
 
 // Adds a dish's missing ingredients; returns how many weren't on the list yet.
 function addToShoppingList(dishName, names) {
@@ -1546,7 +1634,7 @@ function addToShoppingList(dishName, names) {
 function renderShoppingList() {
   shoppingListElement.replaceChildren(
     ...(shoppingList.length === 0
-      ? [el("li", "profile-empty", "Nothing to buy. In a recipe, press \"🛒 Add missing to shopping list\".")]
+      ? [el("li", "profile-empty", "Nothing to buy. In a recipe, press \"Add missing to shopping list\".")]
       : shoppingList.map((item) => {
           const row = el("li", "shopping-item");
           const label = el("label", "shopping-label");
@@ -1571,8 +1659,19 @@ function renderShoppingList() {
   );
   const bought = shoppingList.filter((item) => item.bought).length;
   shoppingDone.hidden = bought === 0;
+  shoppingClear.hidden = shoppingList.length === 0;
   shoppingDone.textContent = `Done shopping: add ${bought} to my ingredients`;
 }
+
+// "Remove all" empties the list, after asking, so a mistouch can't wipe it.
+shoppingClear.addEventListener("click", () => {
+  const count = shoppingList.length;
+  if (!window.confirm(`Remove all ${count} item${count === 1 ? "" : "s"} from your shopping list?`)) {
+    return;
+  }
+  shoppingList = [];
+  saveShoppingList();
+});
 
 shoppingDone.addEventListener("click", async () => {
   const bought = shoppingList.filter((item) => item.bought).map((item) => item.name);
@@ -1584,16 +1683,35 @@ shoppingDone.addEventListener("click", async () => {
   await addIngredients(bought);
 });
 
-// 🔗 Share a dish: a link like …/?dish=tomato-egg opens the app straight onto that recipe.
+// Share a dish: a link like …/?dish=tomato-egg opens the app straight onto that recipe.
 // Ids: our cookbook's own ("tomato-egg"), "mealdb-52772", or "dummyjson-5".
 function shareLink(result) {
   return `${location.origin}${location.pathname}?dish=${encodeURIComponent(result.id)}`;
 }
 
+function showShareLabel(button) {
+  button.replaceChildren(pixelIcon("plane"), " Share");
+}
+
 function shareButtonFor(result) {
-  const button = el("button", "share-button", "🔗 Share");
+  const button = el("button", "share-button");
+  showShareLabel(button);
   button.type = "button";
+  // On a computer the button toggles: the first click copies the link, the next one cancels
+  // (Shuchen's request). A browser can't restore what was on the clipboard before, so
+  // cancelling leaves it empty.
+  let copied = false;
   button.addEventListener("click", async () => {
+    if (copied) {
+      try {
+        await navigator.clipboard.writeText("");
+      } catch {
+        // Nothing to undo if the clipboard can't be written.
+      }
+      copied = false;
+      showShareLabel(button);
+      return;
+    }
     const link = shareLink(result);
     // Phones get their own share menu; computers copy the link.
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
@@ -1606,7 +1724,8 @@ function shareButtonFor(result) {
     }
     try {
       await navigator.clipboard.writeText(link);
-      button.textContent = "✓ Link copied";
+      copied = true;
+      button.textContent = "✓ Link copied (click again to cancel)";
     } catch {
       // Copying can be blocked; show the link so it can be copied by hand.
       const field = el("input", "share-link");
@@ -1630,6 +1749,11 @@ async function findDishById(id) {
   const recipe = RECIPES.find((item) => item.id === id);
   if (recipe) {
     return localToResult(matchRecipe(recipe, INGREDIENTS, localKeys));
+  }
+  // My own recipes only exist in this browser, so their links only open here.
+  const mine = myRecipes.find((item) => item.id === id);
+  if (mine) {
+    return myRecipeToResult(mine);
   }
   try {
     const mealDbId = /^mealdb-(\d+)$/.exec(id)?.[1];
@@ -1665,7 +1789,8 @@ function shoppingButton(result) {
   if (!result.missingLabels || result.missingLabels.length === 0) {
     return null;
   }
-  const button = el("button", "shopping-add", "🛒 Add missing to shopping list");
+  const button = el("button", "shopping-add");
+  button.append(pixelIcon("bag"), " Add missing to shopping list");
   button.type = "button";
   button.addEventListener("click", () => {
     const added = addToShoppingList(result.name, result.missingLabels);
@@ -1677,21 +1802,28 @@ function shoppingButton(result) {
 
 function renderProfile() {
   renderKitchen();
+  renderMyRecipes();
   renderShoppingList();
   profileFavorites.replaceChildren(
     ...(favorites.length === 0
-      ? [el("p", "profile-empty", "No favorites yet. Tap ♡ on any dish to save it here.")]
+      ? [el("p", "profile-empty", "No favorites yet. Tap the heart on any dish to save it here.")]
       : [...favorites].reverse().map((favorite) => profileItem(favorite, favorite.cuisine || ""))),
   );
   profileHistory.replaceChildren(
     ...(cookedHistory.length === 0
       ? [el("p", "profile-empty", "Nothing made yet. Press \"✓ I made this\" in a recipe, or finish one in cooking mode.")]
-      : cookedHistory.map((entry) => profileItem(entry, cookedDateText(entry.cookedAt)))),
+      : cookedHistory.map((entry) => {
+          // A heart at the right adds the dish to My favorites (or takes it out) without opening it.
+          const row = el("div", "profile-row");
+          row.append(profileItem(entry, cookedDateText(entry.cookedAt)), favoriteButton(entry, "history-favorite"));
+          return row;
+        })),
   );
 }
 
 document.getElementById("profile-button").addEventListener("click", () => {
   renderProfile();
+  profileDialog.classList.remove("from-note");
   profileDialog.showModal();
 });
 document.getElementById("profile-close").addEventListener("click", () => profileDialog.close());
@@ -1804,6 +1936,7 @@ renderHomeLine();
 renderDietLine();
 render();
 loadKitchenIntoList();
+renderShoppingNote();
 // A shared link goes straight to its recipe; the first-visit welcome can wait for next time.
 if (sharedDishId()) {
   openSharedDish();

@@ -236,7 +236,8 @@ function festivalBlock(festival) {
   foods.append(el("span", "festival-foods-label", "People typically eat:"));
   for (const food of festival.foods) {
     if (food.search) {
-      const button = el("button", "chip festival-food", `🔍 ${food.name}`);
+      const button = el("button", "chip festival-food");
+      button.append(pixelIcon("search"), ` ${food.name}`);
       button.type = "button";
       button.title = `Find recipes for ${food.name}`;
       button.addEventListener("click", () => searchFestivalFood(food.search));
@@ -259,6 +260,7 @@ function renderFestival(today = new Date()) {
   if (festivals.length === 0) {
     return;
   }
+  // The 🎉 stays an emoji (Shuchen preferred it to the pixel popper, firework, and lantern).
   const when =
     days === 0
       ? "🎉 Today around the world"

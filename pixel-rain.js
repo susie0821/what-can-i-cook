@@ -233,6 +233,53 @@ function showProfileIcon() {
   document.getElementById("profile-button").prepend(icon);
 }
 
+// 👥 Two little chefs chatting, for the Community button (Shuchen's idea): the left one talks
+// (open mouth, a speech bubble), the right one is its mirror image in a green shirt.
+// A tall, puffy chef's hat (a short one looked like a sushi chef's, Shuchen said).
+const MINI_CHEF_ROWS = [
+  "..oo.oo...",
+  ".oWWoWWo..",
+  "oWWWWWWWo.",
+  "oWWWWWWWo.",
+  "oWWWWWWWo.",
+  ".oWWWWWo..",
+  ".oWWWWWo..",
+  ".oHHHHHo..",
+  ".oSSSSSo..",
+  ".oSSESEo..",
+  ".oRSSSRo..",
+  ".oSSSMMo..",
+  "..oSSSo...",
+  ".oAAWAAo..",
+  "oAAAWAAAo.",
+  "oAAAAAAAo.",
+  "ooooooooo.",
+];
+const CHAT_BUBBLE_ROWS = [
+  "..oooooooo..",
+  ".oWWWWWWWWo.",
+  "oWWDWWDWWDWo",
+  ".oWWWWWWWWo.",
+  "..oWoooooo..",
+  "..oo........",
+];
+const COMMUNITY_ICON = {
+  colors: { ...PROFILE_ICON.colors, B: "#3d6b47", D: "#a0522d" },
+  rows: [
+    ...CHAT_BUBBLE_ROWS.map((row) => `......${row}......`),
+    ".".repeat(24),
+    ...MINI_CHEF_ROWS.map((row) => `${row}....${[...row].reverse().join("").replace(/A/g, "B")}`),
+  ],
+};
+
+function showCommunityIcon() {
+  const icon = document.createElement("img");
+  icon.className = "pixel-avatar";
+  icon.src = spriteImage(COMMUNITY_ICON.rows, COMMUNITY_ICON.colors);
+  icon.alt = "";
+  document.getElementById("community-button").prepend(icon);
+}
+
 // A small fridge for "Always in my fridge" (there's no fridge emoji).
 const FRIDGE_ICON = {
   colors: {
@@ -321,13 +368,417 @@ const ALARM_ICON = {
   ],
 };
 
+// The pixel icons that replace emoji in My profile, on Light meals and on the shopping button.
+const OUTLINE = "#3b2f2f";
+
+// A white bowl of salad with a tomato, for 🥗 Light meals.
+const SALAD_ICON = {
+  colors: { o: OUTLINE, G: "#5fae4e", L: "#8fd16a", R: "#d9443b", B: "#f4f8fb", S: "#c5d2dc" },
+  rows: [
+    "................",
+    "................",
+    "................",
+    "......LL..G.....",
+    "....LLGGLGGG....",
+    "...GGLRRGLLGG...",
+    "..GLGRRRRGGLGG..",
+    "..GGLLRRLGLLGG..",
+    ".oooooooooooooo.",
+    ".oBBBBBBBBBBBSo.",
+    "..oGGGGGGGGGSo..",
+    "..oBBBBBBBBBSo..",
+    "...oBBBBBBBSo...",
+    "....ooSSSSoo....",
+    ".....oooooo.....",
+    "................",
+  ],
+};
+
+// A ruled notebook with rings and a red ribbon, for ✍️ My recipes.
+const NOTEBOOK_ICON = {
+  colors: { o: OUTLINE, K: "#8b98a5", W: "#fffaf0", l: "#9fb6c9", S: "#e3dccb", R: "#d9443b" },
+  rows: [
+    "................",
+    "...K.K.K.K.K....",
+    "..oKoKoKoKoKoo..",
+    "..oWWWWWWWWWWo..",
+    "..oWllllllllWo..",
+    "..oWWWWWWWWWWo..",
+    "..oWllllllWWWo..",
+    "..oWWWWWWWWWWo..",
+    "..oWllllllllWo..",
+    "..oWWWWWWWWWWo..",
+    "..oWllllWWWWWo..",
+    "..oWWWWWWWWWWo..",
+    "..oWWWWWWWWWWo..",
+    "..oSSSSSSSSSSo..",
+    "...ooooooRooo...",
+    ".........R......",
+  ],
+};
+
+// A brown paper grocery bag with greens and a loaf of bread, for 🛒 the shopping list
+// (Shuchen didn't like the cart).
+const BAG_ICON = {
+  colors: { o: OUTLINE, K: "#d6a066", D: "#a8743f", G: "#5fae4e", L: "#8fd16a", Y: "#f0c27a", B: "#c58a3e" },
+  rows: [
+    "...........oo...",
+    "..........oYYo..",
+    "...L..G..oYBo...",
+    "...LG.GL.oYYo...",
+    "....GLGL.oYBo...",
+    "..ooGGGGooYYoo..",
+    "..oKKKKKKKKKDo..",
+    "..oDDDDDDDDDDo..",
+    "..oKKKKKKKKKDo..",
+    "..oKKKKKKKKKDo..",
+    "..oKKKKKKKKKDo..",
+    "..oKKKKKKKKKDo..",
+    "..oKKKKKKKKKDo..",
+    "..oKKKKKKKKKDo..",
+    "..oooooooooooo..",
+    "................",
+  ],
+};
+
+// A red heart with a shine, for ♥ My favorites.
+const HEART_ICON = {
+  colors: { o: OUTLINE, R: "#d9443b", H: "#f08a80", D: "#9e2b25" },
+  rows: [
+    "................",
+    "................",
+    "..oooo....oooo..",
+    ".oRRRRo..oRRRRo.",
+    "oRHHRRRooRRRRRRo",
+    "oRHRRRRRRRRRRRRo",
+    "oRRRRRRRRRRRRRRo",
+    "oRRRRRRRRRRRRRDo",
+    ".oRRRRRRRRRRRDo.",
+    "..oRRRRRRRRRDo..",
+    "...oRRRRRRRDo...",
+    "....oRRRRRDo....",
+    ".....oRRRDo.....",
+    "......oRDo......",
+    ".......oo.......",
+    "................",
+  ],
+};
+
+// A round blue clock, for 🕘 History.
+const CLOCK_ICON = {
+  colors: { o: OUTLINE, B: "#6aa9d9", W: "#fffaf0" },
+  rows: [
+    "................",
+    ".....oooooo.....",
+    "...ooBBBBBBoo...",
+    "..oBBWWWWWWBBo..",
+    ".oBWWWWoWWWWWBo.",
+    ".oBWWWWoWWWWWBo.",
+    "oBWWWWWoWWWWWWBo",
+    "oBWWWWWoWWWWWWBo",
+    "oBWWWWWoooooWWBo",
+    "oBWWWWWWWWWWWWBo",
+    ".oBWWWWWWWWWWBo.",
+    ".oBWWWWWWWWWWBo.",
+    "..oBBWWWWWWBBo..",
+    "...ooBBBBBBoo...",
+    ".....oooooo.....",
+    "................",
+  ],
+};
+
+// The same heart, empty (cream inside), for dishes not saved yet.
+const HEART_EMPTY_ICON = {
+  colors: { o: OUTLINE, R: "#fffaf0", H: "#fffaf0", D: "#eadfcd" },
+  rows: HEART_ICON.rows,
+};
+
+// A blue rice bowl with chopsticks, for "Show N dishes".
+const BOWL_ICON = {
+  colors: { o: OUTLINE, W: "#fffaf0", S: "#e3dccb", B: "#6aa9d9", D: "#3f7fb0", C: "#a8743f" },
+  rows: [
+    "..............C.",
+    ".............C.C",
+    "............C.C.",
+    ".....ooooooC.C..",
+    "...ooWWWWWCoCo..",
+    "..oWWWSWWCWCWo..",
+    ".oWWSWWWCWCWWWo.",
+    "oooooooooooooooo",
+    "oBBBBBBBBBBBBBDo",
+    ".oBBWBBBBWBBBDo.",
+    "..oBBBBBBBBBDo..",
+    "...oBBBBBBBDo...",
+    "....oDDDDDDo....",
+    ".....oooooo.....",
+    "................",
+    "................",
+  ],
+};
+
+// An open book with a red cover, for "Story behind the dish".
+const BOOK_ICON = {
+  colors: { o: OUTLINE, W: "#fffaf0", l: "#9fb6c9", R: "#d9443b" },
+  rows: [
+    "................",
+    "................",
+    "................",
+    ".oooooo..oooooo.",
+    "oWWWWWWooWWWWWWo",
+    "oWllllWooWllllWo",
+    "oWWWWWWooWWWWWWo",
+    "oWllllWooWllllWo",
+    "oWWWWWWooWWWWWWo",
+    "oWlllWWooWllllWo",
+    "oWWWWWWooWWWWWWo",
+    "oooooooooooooooo",
+    "oRRRRRRRRRRRRRRo",
+    ".oooooooooooooo.",
+    "................",
+    "................",
+  ],
+};
+
+// A paper plane, for Share.
+const PLANE_ICON = {
+  colors: { o: OUTLINE, W: "#fffaf0", S: "#c5d2dc" },
+  rows: [
+    "................",
+    "............ooo.",
+    ".........oooWWo.",
+    "......oooWWWWo..",
+    "...oooWWWWWWSo..",
+    ".ooWWWWWWWWSo...",
+    "..ooWWWWWWSSo...",
+    "....ooWWWSSo....",
+    ".....oWWSoSo....",
+    ".....oWSo.So....",
+    ".....oSo..oo....",
+    ".....oo.........",
+    "................",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+// A magnifying glass, for festival foods you can search.
+const SEARCH_ICON = {
+  colors: { o: OUTLINE, G: "#cfe8f5", H: "#ffffff", K: "#a8743f" },
+  rows: [
+    "................",
+    "...oooo.........",
+    "..oGGGGo........",
+    ".oGHGGGGo.......",
+    ".oHGGGGGo.......",
+    ".oGGGGGGo.......",
+    ".oGGGGGGo.......",
+    "..oGGGGo........",
+    "...ooooKK.......",
+    ".......KKK......",
+    "........KKK.....",
+    ".........KKK....",
+    "..........KK....",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+// A shop receipt with a torn bottom, for Scan a Receipt.
+const RECEIPT_ICON = {
+  colors: { o: OUTLINE, W: "#fffaf0", l: "#9fb6c9" },
+  rows: [
+    "................",
+    "...oooooooooo...",
+    "...oWWWWWWWWo...",
+    "...oWllllWlWo...",
+    "...oWWWWWWWWo...",
+    "...oWlllWWlWo...",
+    "...oWWWWWWWWo...",
+    "...oWllllWlWo...",
+    "...oWWWWWWWWo...",
+    "...oWllllllWo...",
+    "...oWWWWWWWWo...",
+    "...oWWWWWWWWo...",
+    "...oWooWooWWo...",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+// A grey bin, for deleting one of my recipes.
+const TRASH_ICON = {
+  colors: { o: OUTLINE, H: "#c5d2dc", K: "#8b98a5", D: "#5f646c" },
+  rows: [
+    "................",
+    "......oooo......",
+    "..oooooooooooo..",
+    "..oHHHHHHHHHKo..",
+    "..oooooooooooo..",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oHKDKKDKKo...",
+    "...oooooooooo...",
+    "................",
+    "................",
+  ],
+};
+
+// A yellow pencil with a pink eraser, for editing one of my recipes.
+const PENCIL_ICON = {
+  colors: { o: OUTLINE, Y: "#f2c14e", B: "#d9a032", P: "#f08a80", K: "#8b98a5", W: "#f0d2a8" },
+  rows: [
+    "................",
+    "............oo..",
+    "...........oPPo.",
+    "..........oKKPo.",
+    ".........oYKKo..",
+    "........oYYBo...",
+    ".......oYYBo....",
+    "......oYYBo.....",
+    ".....oYYBo......",
+    "....oYYBo.......",
+    "...oWWBo........",
+    "...oWWo.........",
+    "...ooo..........",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+// A green tick, as the title of the pixel shopping note.
+const TICK_ICON = {
+  colors: { o: OUTLINE, G: "#5fae4e", L: "#8fd16a" },
+  rows: [
+    "................",
+    "................",
+    "............ooo.",
+    "...........oGLo.",
+    "..........oGGo..",
+    ".ooo.....oGGo...",
+    "oGLo....oGGo....",
+    "oGGGo..oGGo.....",
+    ".oGGGooGGo......",
+    "..oGGGGGo.......",
+    "...oGGGo........",
+    "....oGo.........",
+    ".....o..........",
+    "................",
+    "................",
+    "................",
+  ],
+};
+
+// 💬 A cream speech bubble with three dots, for Community comments (instead of the emoji).
+const COMMENT_ICON = {
+  colors: { o: OUTLINE, W: "#fffcf7", S: "#e9dcc8", D: "#a0522d" },
+  rows: [
+    "................",
+    "..oooooooooooo..",
+    ".oWWWWWWWWWWWWo.",
+    "oWWWWWWWWWWWWWWo",
+    "oWWWWWWWWWWWWWWo",
+    "oWWDDWWDDWWDDWWo",
+    "oWWDDWWDDWWDDWWo",
+    "oWWWWWWWWWWWWWWo",
+    "oSWWWWWWWWWWWWSo",
+    ".oSSSSSSSSSSSSo.",
+    "..ooSSoooooooo..",
+    "...oSo..........",
+    "..oSo...........",
+    ".oo.............",
+    "................",
+    "................",
+  ],
+};
+
+// ☀️ / 🌙 The day/night button (theme.js): a sun with rays, and a crescent moon with a star.
+// (Shuchen tried a second version with longer rays and kept this first one.)
+const SUN_ICON = {
+  colors: { o: OUTLINE, Y: "#ffd84a", O: "#f2a33a", R: "#f2a33a" },
+  rows: [
+    "................",
+    ".......RR.......",
+    "..R....RR....R..",
+    "...R........R...",
+    "......oooo......",
+    ".....oYYYYo.....",
+    "....oYYYYYYo....",
+    ".RR.oYYYYYYo.RR.",
+    ".RR.oYYYYYYo.RR.",
+    "....oOYYYYOo....",
+    ".....oOOOOo.....",
+    "......oooo......",
+    "...R........R...",
+    "..R....RR....R..",
+    ".......RR.......",
+    "................",
+  ],
+};
+
+// A moon mostly in shadow: a thin lit crescent curves along the left edge, and the rest is
+// dark (Shuchen's choice, after a crescent, a full moon, and a straight-edged half moon).
+const MOON_ICON = {
+  colors: { o: OUTLINE, Y: "#f6efc9", c: "#ddd2a3", D: "#4b4f66", d: "#3a3d52" },
+  rows: [
+    "................",
+    ".....oooooo.....",
+    "...ooYYYDDDoo...",
+    "..oYYYYDDDDDDo..",
+    ".oYYYYDDDDDDDDo.",
+    ".oYYYYDDDdDDDDo.",
+    "oYYYYDDDDDDDDDDo",
+    "oYcYYDDDDDDdDDDo",
+    "oYYYYDDdDDDDDDDo",
+    "oYYcYDDDDDDDDDDo",
+    "oYYYYDDDDDdDDDDo",
+    ".oYYYYDDDDDDDDo.",
+    ".oYYYYDDDDDDDDo.",
+    "..oYYYYDDDDDDo..",
+    "...ooYYYDDDoo...",
+    ".....oooooo.....",
+  ],
+};
+
+const PIXEL_ICONS = {
+  sun: SUN_ICON,
+  moon: MOON_ICON,
+  comment: COMMENT_ICON,
+  tick: TICK_ICON,
+  "heart-empty": HEART_EMPTY_ICON,
+  bowl: BOWL_ICON,
+  book: BOOK_ICON,
+  plane: PLANE_ICON,
+  search: SEARCH_ICON,
+  receipt: RECEIPT_ICON,
+  trash: TRASH_ICON,
+  pencil: PENCIL_ICON,
+  fridge: FRIDGE_ICON,
+  pot: POT_ICON,
+  alarm: ALARM_ICON,
+  salad: SALAD_ICON,
+  notebook: NOTEBOOK_ICON,
+  bag: BAG_ICON,
+  heart: HEART_ICON,
+  clock: CLOCK_ICON,
+};
+
 // Shared as CSS variables, so elements app.js draws before this file loads still show them.
 function showPixelIcons() {
-  for (const [name, icon] of [["fridge", FRIDGE_ICON], ["pot", POT_ICON], ["alarm", ALARM_ICON]]) {
+  for (const [name, icon] of Object.entries(PIXEL_ICONS)) {
     document.documentElement.style.setProperty(`--${name}-icon`, `url("${spriteImage(icon.rows, icon.colors)}")`);
   }
 }
 
 startPixelRain();
 showProfileIcon();
+showCommunityIcon();
 showPixelIcons();
