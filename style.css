@@ -1156,11 +1156,6 @@ dialog::backdrop {
   background: var(--accent-soft);
 }
 
-.fridge-item:has(input:disabled) {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .fridge-item input {
   accent-color: var(--accent);
 }
@@ -1778,8 +1773,20 @@ dialog.profile-panel[open] {
   background-image: var(--receipt-icon);
 }
 
+.icon-camera {
+  background-image: var(--camera-icon);
+}
+
 .icon-trash {
   background-image: var(--trash-icon);
+}
+
+.icon-trash-lifted {
+  background-image: var(--trash-lifted-icon);
+}
+
+.icon-trash-open {
+  background-image: var(--trash-open-icon);
 }
 
 .icon-pencil {
@@ -2396,6 +2403,7 @@ dialog.profile-panel[open] {
 }
 
 .community-post {
+  position: relative;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -2406,17 +2414,6 @@ dialog.profile-panel[open] {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.community-avatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  font-weight: bold;
 }
 
 .community-who {
@@ -2471,12 +2468,11 @@ dialog.profile-panel[open] {
 }
 
 .community-comment {
+  /* The words and the bin side by side, so long comments keep the bin at their right. */
+  display: flex;
+  align-items: flex-start;
   margin: 0 0 6px;
   font-size: 0.95rem;
-}
-
-.community-comment-author {
-  font-weight: bold;
 }
 
 .community-comment-form {
@@ -2595,4 +2591,300 @@ dialog.profile-panel[open] {
 .community-button .pixel-avatar {
   width: 44px;
   height: 44px;
+}
+
+/* The chef on My profile hops while the cursor is on the button (pixel-rain.js also changes
+   its face); steps() makes the hop jump like pixel art instead of gliding. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .profile-button:hover .pixel-avatar {
+    animation: chef-hop 0.72s steps(1) infinite;
+  }
+}
+
+@keyframes chef-hop {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-3px);
+  }
+  75% {
+    transform: translateY(-1px);
+  }
+}
+
+/* The bin after the user's own Community comments. */
+.community-comment-delete {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.community-comment-delete:hover,
+.community-comment-delete:focus-visible,
+.community-post-delete:hover,
+.community-post-delete:focus-visible {
+  border-color: var(--accent);
+}
+
+/* Deleting a comment or post: it shrinks into the open bin at its right (community.js). */
+.community-comment-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transform-origin: right center;
+}
+
+.community-comment.going-into-bin .community-comment-words {
+  animation: into-bin 0.4s ease-in forwards;
+}
+
+/* The bin at the top right of the user's own posts. */
+.community-post-delete {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+/* Every part of the post flies to the bin as it shrinks (--slide and --rise are set in community.js). */
+.community-post.going-into-bin {
+  overflow: hidden;
+}
+
+.community-post.going-into-bin > :not(.community-post-delete) {
+  transform-origin: right top;
+  animation: post-into-bin 0.45s ease-in forwards;
+}
+
+@keyframes post-into-bin {
+  to {
+    transform: translate(var(--slide), var(--rise)) scale(0);
+    opacity: 0.4;
+  }
+}
+
+@keyframes into-bin {
+  to {
+    transform: translateX(20px) scale(0);
+    opacity: 0.4;
+  }
+}
+
+/* Edit profile (profile.js): the card at the top of My profile, and its form. */
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-summary[hidden],
+.profile-form[hidden] {
+  display: none;
+}
+
+.profile-chef {
+  flex-shrink: 0;
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+}
+
+.profile-about {
+  min-width: 0;
+}
+
+.profile-name,
+.profile-bio {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-name {
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.profile-bio,
+.profile-unnamed .profile-name {
+  color: var(--muted);
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-form input[type="text"],
+.profile-form textarea {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.profile-form fieldset {
+  margin: 4px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.profile-form legend {
+  padding: 0;
+}
+
+.profile-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-swatch {
+  position: relative;
+  cursor: pointer;
+}
+
+.profile-swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.profile-swatch-color {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--border);
+}
+
+.profile-swatch input:checked + .profile-swatch-color {
+  outline: 3px solid var(--text);
+  outline-offset: 1px;
+}
+
+.profile-swatch input:focus-visible + .profile-swatch-color {
+  border-color: var(--accent);
+}
+
+.profile-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+#profile-message.profile-saved {
+  color: var(--good);
+}
+
+.community-chef {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+/* Names and chefs in the Community open that person's profile (people.js). */
+.community-person-link,
+.community-comment-author {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-comment-author {
+  font-weight: bold;
+}
+
+.community-person-link:hover .community-author,
+.community-comment-author:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.person-summary {
+  margin-top: 16px;
+}
+
+.person-sample {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Photos on Community posts (communityphoto.js). */
+.community-photo-heading,
+.community-photo-message {
+  margin: 0;
+}
+
+.community-photo-message {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.community-photo-message:empty {
+  display: none;
+}
+
+.community-photo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.community-photo-button {
+  background: none;
+  font: inherit;
+}
+
+.community-photo-button[hidden],
+.community-camera[hidden],
+.community-photo[hidden],
+.community-photo-remove[hidden] {
+  display: none;
+}
+
+.community-photo-buttons input:focus-visible + .photo-picker {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.community-photo,
+.community-camera video {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.community-camera video {
+  margin-bottom: 8px;
+  background: #000;
+}
+
+.community-post .community-photo {
+  margin: 6px 0 8px;
 }

@@ -224,13 +224,65 @@ const PROFILE_ICON = {
   ],
 };
 
+// The chef with some rows swapped, for the hover animation.
+function chefFrame(changes) {
+  return PROFILE_ICON.rows.map((row, index) => changes[index] ?? row);
+}
+
+// While the cursor is on My profile, the chef hops (style.css) and blinks now and then; when
+// it leaves, the chef stops on the normal face (Shuchen's idea). A big-smile face was tried
+// and dropped: Shuchen found it odd.
+const CHEF_BLINK = chefFrame({ 7: "...oEESSSEEo...." });
+// Each step shows for CHEF_FRAME_MS.
+const CHEF_FRAMES = ["normal", "normal", "normal", "normal", "normal", "blink", "normal", "normal"];
+const CHEF_FRAME_MS = 180;
+const profileChefPictures = [];
+
 function showProfileIcon() {
   const icon = document.createElement("img");
   icon.className = "pixel-avatar";
-  icon.src = spriteImage(PROFILE_ICON.rows, PROFILE_ICON.colors);
   icon.alt = "";
   // Before the "My profile" words, so the button is never just a picture.
-  document.getElementById("profile-button").prepend(icon);
+  const button = document.getElementById("profile-button");
+  button.prepend(icon);
+  profileChefPictures.push(...chefPictures(PROFILE_ICON.colors));
+  loopPicturesOnHover(button, icon, profileChefPictures);
+}
+
+// The hover pictures in order, in these colors.
+function chefPictures(colors) {
+  const pictures = { normal: spriteImage(PROFILE_ICON.rows, colors), blink: spriteImage(CHEF_BLINK, colors) };
+  return CHEF_FRAMES.map((name) => pictures[name]);
+}
+
+// Recolors the chef on the My profile button (profile.js), hover pictures included.
+function dressProfileChef(colors) {
+  profileChefPictures.splice(0, profileChefPictures.length, ...chefPictures(colors));
+  document.querySelector("#profile-button .pixel-avatar").src = profileChefPictures[0];
+}
+
+// While the cursor is on the button, the icon steps through the pictures (the first one is the
+// still picture) every CHEF_FRAME_MS, over and over; moving away stops it on the first one.
+// Nothing moves for people whose device asks for less motion.
+function loopPicturesOnHover(button, icon, pictures) {
+  icon.src = pictures[0];
+  let timer = null;
+  let step = 0;
+  button.addEventListener("mouseenter", () => {
+    if (timer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    step = 0;
+    timer = setInterval(() => {
+      step = (step + 1) % pictures.length;
+      icon.src = pictures[step];
+    }, CHEF_FRAME_MS);
+  });
+  button.addEventListener("mouseleave", () => {
+    clearInterval(timer);
+    timer = null;
+    icon.src = pictures[0];
+  });
 }
 
 // 👥 Two little chefs chatting, for the Community button (Shuchen's idea): the left one talks
@@ -263,21 +315,65 @@ const CHAT_BUBBLE_ROWS = [
   "..oWoooooo..",
   "..oo........",
 ];
+const MINI_CHEF_EYES_ROW = 9;
+const MINI_CHEF_CLOSED_EYES = ".oEESEEo..";
+// The bubble's dots are in its row 2, every third pixel; the inside of that row is columns 1–10.
+const CHAT_DOTS_ROW = 2;
+const CHAT_INSIDE = { from: 1, to: 10 };
+
+// The bubble with its dots scrolled sideways by dotShift pixels (0–2), like a moving sign.
+// The dots stay in their row (Shuchen didn't want them hopping).
+function chatBubbleRows(dotShift = 0) {
+  return CHAT_BUBBLE_ROWS.map((row, index) => {
+    if (index !== CHAT_DOTS_ROW) {
+      return row;
+    }
+    return [...row]
+      .map((pixel, column) =>
+        column < CHAT_INSIDE.from || column > CHAT_INSIDE.to ? pixel : (column - dotShift) % 3 === 0 ? "D" : "W",
+      )
+      .join("");
+  });
+}
+
+// The whole 24×24 picture: the bubble (one row lower when bobbed down), then the two chefs,
+// the right one a mirror image in green; blink closes both chefs' eyes.
+function communityRows({ dotShift = 0, bobDown = false, blink = false } = {}) {
+  const blankRow = ".".repeat(24);
+  const bubble = chatBubbleRows(dotShift).map((row) => `......${row}......`);
+  const chef = MINI_CHEF_ROWS.map((row, index) => (blink && index === MINI_CHEF_EYES_ROW ? MINI_CHEF_CLOSED_EYES : row));
+  return [
+    ...(bobDown ? [blankRow] : []),
+    ...bubble,
+    ...(bobDown ? [] : [blankRow]),
+    ...chef.map((row) => `${row}....${[...row].reverse().join("").replace(/A/g, "B")}`),
+  ];
+}
+
 const COMMUNITY_ICON = {
   colors: { ...PROFILE_ICON.colors, B: "#3d6b47", D: "#a0522d" },
-  rows: [
-    ...CHAT_BUBBLE_ROWS.map((row) => `......${row}......`),
-    ".".repeat(24),
-    ...MINI_CHEF_ROWS.map((row) => `${row}....${[...row].reverse().join("").replace(/A/g, "B")}`),
-  ],
+  rows: communityRows(),
 };
+
+// While the cursor is on Community (Shuchen's idea): the whole bubble bounces (up for two
+// steps, down for two), its dots scroll sideways, and the chefs blink once a round.
+const COMMUNITY_FRAMES = Array.from({ length: 12 }, (_, step) => ({
+  dotShift: step % 3,
+  bobDown: Math.floor(step / 2) % 2 === 1,
+  blink: step === 9,
+}));
 
 function showCommunityIcon() {
   const icon = document.createElement("img");
   icon.className = "pixel-avatar";
-  icon.src = spriteImage(COMMUNITY_ICON.rows, COMMUNITY_ICON.colors);
   icon.alt = "";
-  document.getElementById("community-button").prepend(icon);
+  const button = document.getElementById("community-button");
+  button.prepend(icon);
+  loopPicturesOnHover(
+    button,
+    icon,
+    COMMUNITY_FRAMES.map((frame) => spriteImage(communityRows(frame), COMMUNITY_ICON.colors)),
+  );
 }
 
 // A small fridge for "Always in my fridge" (there's no fridge emoji).
@@ -631,6 +727,45 @@ const TRASH_ICON = {
   ],
 };
 
+// The bin opening, for the delete animation in community.js: the lid lifts straight up, then tips back.
+const TRASH_BODY_ROWS = [
+  "...oHKDKKDKKo...",
+  "...oHKDKKDKKo...",
+  "...oHKDKKDKKo...",
+  "...oHKDKKDKKo...",
+  "...oHKDKKDKKo...",
+  "...oHKDKKDKKo...",
+  "...oooooooooo...",
+  "................",
+  "................",
+];
+const TRASH_LIFTED_ICON = {
+  colors: TRASH_ICON.colors,
+  rows: [
+    "......oooo......",
+    "..oooooooooooo..",
+    "..oHHHHHHHHHKo..",
+    "..oooooooooooo..",
+    "................",
+    "...oooooooooo...",
+    "...oHKDKKDKKo...",
+    ...TRASH_BODY_ROWS,
+  ],
+};
+const TRASH_OPEN_ICON = {
+  colors: TRASH_ICON.colors,
+  rows: [
+    ".ooo............",
+    ".oHHooo.........",
+    ".ooHHHHooo......",
+    "...oooHHHHooo...",
+    "......oooHHKKoo.",
+    ".........ooooo..",
+    "...oooooooooo...",
+    ...TRASH_BODY_ROWS,
+  ],
+};
+
 // A yellow pencil with a pink eraser, for editing one of my recipes.
 const PENCIL_ICON = {
   colors: { o: OUTLINE, Y: "#f2c14e", B: "#d9a032", P: "#f08a80", K: "#8b98a5", W: "#f0d2a8" },
@@ -748,7 +883,35 @@ const MOON_ICON = {
   ],
 };
 
+// A cream instant camera with a rainbow stripe, for "Take a photo" in the Community (it replaced a
+// grey camera Shuchen wanted changed).
+const CAMERA_ICON = {
+  colors: {
+    o: OUTLINE, C: "#f7f1e3", S: "#e3d7bf", K: "#2f3640", W: "#ffffff",
+    R: "#e5533d", O: "#f2a33a", Y: "#f6d04d", G: "#5fae4e", B: "#4f8fd6",
+  },
+  rows: [
+    "................",
+    "................",
+    ".oooooooooooooo.",
+    "oCCCCCCCCCCooCRo",
+    "oCCCCooooCCooCCo",
+    "oCCCoKKKKoCCCCCo",
+    "oCCoKKWKKKoCCCCo",
+    "oCCoKWKKKKoCCCCo",
+    "oCCoKKKKKKoCCCCo",
+    "oCCCoKKKKoCCCCCo",
+    "oCCCCooooCCCCCCo",
+    "oRROOYYGGBBCCCCo",
+    "oSSSSSSSSSSSSSSo",
+    "oSSoooooooooSSSo",
+    ".oooooooooooooo.",
+    "................",
+  ],
+};
+
 const PIXEL_ICONS = {
+  camera: CAMERA_ICON,
   sun: SUN_ICON,
   moon: MOON_ICON,
   comment: COMMENT_ICON,
@@ -760,6 +923,8 @@ const PIXEL_ICONS = {
   search: SEARCH_ICON,
   receipt: RECEIPT_ICON,
   trash: TRASH_ICON,
+  "trash-lifted": TRASH_LIFTED_ICON,
+  "trash-open": TRASH_OPEN_ICON,
   pencil: PENCIL_ICON,
   fridge: FRIDGE_ICON,
   pot: POT_ICON,

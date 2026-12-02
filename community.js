@@ -56,16 +56,21 @@ function sampleCommentsFor(day, slot) {
 function dailySamplePosts(now = new Date()) {
   const today = localDayNumber(now);
   const posts = [];
-  for (const [daysAgo, whenText] of [[0, "Today"], [1, "Yesterday"]]) {
-    const day = today - daysAgo;
-    for (let i = 0; i < SAMPLE_POSTS_PER_DAY; i++) {
-      const poolIndex = (day * SAMPLE_POSTS_PER_DAY + i) % SAMPLE_POOL.length;
-      // Older posts have had more time to collect likes.
-      const likes = 2 + ((day * 7 + i * 5) % 9) + daysAgo * 6;
-      posts.push({ ...SAMPLE_POOL[poolIndex], id: `sample-${day}-${poolIndex}`, likes, whenText, sampleComments: sampleCommentsFor(day, i) });
-    }
+  for (const daysAgo of [0, 1]) {
+    posts.push(...samplePostsOn(today - daysAgo, daysAgo));
   }
   return posts;
+}
+
+// The sample posts of one day (a local day number), which was this many days ago.
+function samplePostsOn(day, daysAgo) {
+  const whenText = ["Today", "Yesterday"][daysAgo] ?? `${daysAgo} days ago`;
+  return Array.from({ length: SAMPLE_POSTS_PER_DAY }, (_, i) => {
+    const poolIndex = (day * SAMPLE_POSTS_PER_DAY + i) % SAMPLE_POOL.length;
+    // Older posts have had more time to collect likes.
+    const likes = 2 + ((day * 7 + i * 5) % 9) + daysAgo * 6;
+    return { ...SAMPLE_POOL[poolIndex], id: `sample-${day}-${poolIndex}`, likes, whenText, sampleComments: sampleCommentsFor(day, i) };
+  });
 }
 
 let communityPosts = loadCommunityList(COMMUNITY_POSTS_KEY);
@@ -85,11 +90,13 @@ function loadCommunityList(key) {
   }
 }
 
+// Returns false if the storage is full or blocked; the change then lasts until the page is reloaded.
 function saveCommunityList(key, list) {
   try {
     localStorage.setItem(key, JSON.stringify(list));
+    return true;
   } catch {
-    // Storage full or blocked: the change still shows until the page is reloaded.
+    return false;
   }
 }
 
@@ -148,14 +155,23 @@ function communityPostCard(post) {
   const recipe = RECIPES.find((candidate) => candidate.id === post.recipeId);
   const card = el("article", "community-post");
 
-  const header = el("div", "community-post-header");
-  header.append(el("span", "community-avatar", post.author.charAt(0).toUpperCase()));
-  const who = el("div", "community-who");
+  // The chef and the name open the person's profile (people.js).
+  const person = post.isOwn ? ME : post.author;
+  const header = linkToPerson(el("button", "community-post-header community-person-link"), person);
+  const who = el("span", "community-who");
   who.append(el("span", "community-author", post.author), el("span", "community-when", post.whenText));
-  header.append(who);
+  header.append(personChef(person, "community-chef"), who);
   card.append(header);
 
-  card.append(el("p", "community-dish", post.dishName || recipe?.name || "A dish"));
+  const dishName = post.dishName || recipe?.name || "A dish";
+  if (post.isOwn) {
+    card.append(deletePostButton(post, dishName));
+  }
+  card.append(el("p", "community-dish", dishName));
+  const photo = postPhotoImage(post, dishName);
+  if (photo) {
+    card.append(photo);
+  }
   if (post.note) {
     card.append(el("p", "community-note", post.note));
   }
@@ -175,7 +191,8 @@ function communityPostCard(post) {
 
   const comments = [
     ...(post.sampleComments || []),
-    ...communityComments.filter((comment) => comment.postId === post.id).map((comment) => ({ author: "You", text: comment.text })),
+    // Own comments keep a link to their saved entry, so they can be deleted.
+    ...communityComments.filter((comment) => comment.postId === post.id).map((comment) => ({ author: myDisplayName(), text: comment.text, saved: comment })),
   ];
   const commentsOpen = openCommentPosts.has(post.id);
   const commentButton = el("button", "community-like community-comment-button");
@@ -211,6 +228,93 @@ function communityPostCard(post) {
   return card;
 }
 
+// A small bin after the user's own comments (Shuchen's request); asks first, like deleting a recipe.
+function deleteCommentButton(postId, saved) {
+  const button = el("button", "community-comment-delete");
+  button.type = "button";
+  button.append(pixelIcon("trash"));
+  button.setAttribute("aria-label", `Delete your comment "${saved.text}"`);
+  button.title = "Delete this comment";
+  button.addEventListener("click", () => {
+    if (!window.confirm("Delete this comment? This can't be undone.")) {
+      return;
+    }
+    // Deleted right away, so it's gone even if the panel closes during the animation.
+    communityComments = communityComments.filter((comment) => comment !== saved);
+    saveCommunityList(COMMUNITY_COMMENTS_KEY, communityComments);
+    button.disabled = true;
+    playBinAnimation(button, button.closest(".community-comment"), () => {
+      renderCommunity();
+      document.querySelector(`[data-post-id="${postId}"] .community-comment-input`)?.focus();
+    });
+  });
+  return button;
+}
+
+// The same for the user's own posts (Shuchen's request); the post's comments and like go with it.
+function deletePostButton(post, dishName) {
+  const button = el("button", "community-post-delete");
+  button.type = "button";
+  button.append(pixelIcon("trash"));
+  button.setAttribute("aria-label", `Delete your post about ${dishName}`);
+  button.title = "Delete this post";
+  button.addEventListener("click", () => {
+    if (!window.confirm(`Delete your post about "${dishName}"? Its comments go too. This can't be undone.`)) {
+      return;
+    }
+    communityPosts = communityPosts.filter((saved) => saved.id !== post.id);
+    communityLikes = communityLikes.filter((id) => id !== post.id);
+    communityComments = communityComments.filter((comment) => comment.postId !== post.id);
+    openCommentPosts.delete(post.id);
+    saveCommunityList(COMMUNITY_POSTS_KEY, communityPosts);
+    saveCommunityList(COMMUNITY_LIKES_KEY, communityLikes);
+    saveCommunityList(COMMUNITY_COMMENTS_KEY, communityComments);
+    const card = button.closest(".community-post");
+    // Nothing more can be pressed on a post that's on its way out.
+    card.querySelectorAll("button, input").forEach((control) => {
+      control.disabled = true;
+    });
+    for (const part of card.children) {
+      part.style.setProperty("--rise", `${button.offsetTop + button.offsetHeight / 2 - part.offsetTop}px`);
+      part.style.setProperty("--slide", `${button.offsetLeft + button.offsetWidth / 2 - part.offsetLeft - part.offsetWidth}px`);
+    }
+    playBinAnimation(button, card, () => {
+      renderCommunity();
+      document.getElementById(viewedPerson === null ? "community-share" : "person-back").focus({ preventScroll: true });
+    });
+  });
+  return button;
+}
+
+// The bin's pictures while a comment or post is thrown away, and when each one shows (Shuchen's
+// idea): the lid lifts and tips open, the words shrink into the bin, and the lid closes.
+const BIN_STEPS = [
+  { at: 0, icon: "trash-lifted" },
+  { at: 130, icon: "trash-open" },
+  { at: 650, icon: "trash-lifted" },
+  { at: 780, icon: "trash" },
+];
+const BIN_WORDS_IN_MS = 200;
+const BIN_DONE_MS = 900;
+
+// Skipped for people whose device asks for less motion.
+function playBinAnimation(button, thrownAway, onDone) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    onDone();
+    return;
+  }
+  for (const { at, icon } of BIN_STEPS) {
+    setTimeout(() => button.replaceChildren(pixelIcon(icon)), at);
+  }
+  setTimeout(() => thrownAway.classList.add("going-into-bin"), BIN_WORDS_IN_MS);
+  setTimeout(() => {
+    // If the feed was redrawn meanwhile (a like), it's already gone.
+    if (thrownAway.isConnected) {
+      onDone();
+    }
+  }, BIN_DONE_MS);
+}
+
 // The comments under a post, then a box to add one.
 function commentSection(postId, comments) {
   const section = el("div", "community-comments");
@@ -219,7 +323,13 @@ function commentSection(postId, comments) {
   }
   for (const comment of comments) {
     const row = el("p", "community-comment");
-    row.append(el("span", "community-comment-author", comment.author), ` ${comment.text}`);
+    const words = el("span", "community-comment-words");
+    const author = linkToPerson(el("button", "community-comment-author", comment.author), comment.saved ? ME : comment.author);
+    words.append(author, ` ${comment.text}`);
+    row.append(words);
+    if (comment.saved) {
+      row.append(deleteCommentButton(postId, comment.saved));
+    }
     section.append(row);
   }
 
@@ -244,6 +354,7 @@ function commentSection(postId, comments) {
     }
     communityComments = [...communityComments, { postId, text, at: new Date().toISOString() }];
     saveCommunityList(COMMUNITY_COMMENTS_KEY, communityComments);
+    input.value = "";
     renderCommunity();
     document.querySelector(`[data-post-id="${postId}"] .community-comment-input`)?.focus();
   });
@@ -251,9 +362,22 @@ function commentSection(postId, comments) {
   return section;
 }
 
+// The user's own posts, newest first.
+function ownCommunityPosts() {
+  return [...communityPosts].reverse().map((post) => ({ ...post, author: myDisplayName(), isOwn: true, likes: 0, whenText: cookedDateText(post.postedAt) }));
+}
+
+// The feed, or one person's profile and posts (people.js).
 function renderCommunity() {
-  const ownPosts = [...communityPosts].reverse().map((post) => ({ ...post, author: "You", likes: 0, whenText: cookedDateText(post.postedAt) }));
-  document.getElementById("community-feed").replaceChildren(...[...ownPosts, ...dailySamplePosts()].map(communityPostCard));
+  renderPerson();
+  const posts = viewedPerson === null ? [...ownCommunityPosts(), ...dailySamplePosts()] : postsBy(viewedPerson);
+  const feed = document.getElementById("community-feed");
+  // Redrawing makes new comment boxes, so half-typed comments are moved over.
+  const drafts = new Map([...feed.querySelectorAll(".community-comment-input")].map((input) => [input.closest(".community-post").dataset.postId, input.value]));
+  feed.replaceChildren(...posts.map(communityPostCard));
+  for (const input of feed.querySelectorAll(".community-comment-input")) {
+    input.value = drafts.get(input.closest(".community-post").dataset.postId) ?? "";
+  }
 }
 
 const communityForm = document.getElementById("community-form");
@@ -360,7 +484,9 @@ communityDish.addEventListener("input", () => {
 
 document.getElementById("community-share").addEventListener("click", () => {
   communityForm.hidden = !communityForm.hidden;
-  if (!communityForm.hidden) {
+  if (communityForm.hidden) {
+    stopPostCamera();
+  } else {
     renderDishPicker();
   }
 });
@@ -374,12 +500,22 @@ communityForm.addEventListener("submit", (event) => {
   }
   // A typed name that exactly matches a dish links it too, even if it wasn't picked from the list.
   const dish = pickedDish ?? shareableDishes().find((candidate) => candidate.name.toLowerCase() === dishName.toLowerCase());
-  communityPosts = [
-    ...communityPosts,
-    { id: `mine-${Date.now()}`, dishName, recipeRef: dish?.ref ?? null, note: communityNote.value.trim(), postedAt: new Date().toISOString() },
-  ];
-  saveCommunityList(COMMUNITY_POSTS_KEY, communityPosts);
+  const post = {
+    id: `mine-${Date.now()}`,
+    dishName,
+    recipeRef: dish?.ref ?? null,
+    note: communityNote.value.trim(),
+    photo: postPhoto,
+    postedAt: new Date().toISOString(),
+  };
+  const saved = saveCommunityList(COMMUNITY_POSTS_KEY, [...communityPosts, post]);
+  if (!saved && post.photo) {
+    communityMessage.textContent = "There's no room left in this browser for the photo. Remove it, or delete an old post with a photo, and try again.";
+    return;
+  }
+  communityPosts = [...communityPosts, post];
   communityForm.reset();
+  clearPostPhoto();
   pickedDish = null;
   communitySuggestions.replaceChildren();
   showLinkedDish();
@@ -391,7 +527,7 @@ communityForm.addEventListener("submit", (event) => {
 const communityDialog = document.getElementById("community-dialog");
 document.getElementById("community-button").addEventListener("click", () => {
   communityMessage.textContent = "";
-  renderCommunity();
+  closePerson();
   communityDialog.showModal();
 });
 document.getElementById("community-close").addEventListener("click", () => communityDialog.close());

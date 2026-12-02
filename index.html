@@ -35,6 +35,36 @@
       <div class="profile-view">
         <button type="button" id="profile-close" class="close-button" aria-label="Close my profile">✕</button>
         <h2 id="profile-title">My profile</h2>
+        <section class="profile-card profile-extra" aria-label="About me">
+          <div id="profile-summary" class="profile-summary">
+            <img id="profile-chef" class="profile-chef" alt="" />
+            <div class="profile-about">
+              <p id="profile-name" class="profile-name"></p>
+              <p id="profile-bio" class="profile-bio"></p>
+              <button type="button" id="profile-edit" class="link-button">Edit profile</button>
+            </div>
+          </div>
+          <form id="profile-form" class="profile-form" hidden>
+            <img id="profile-preview" class="profile-chef" alt="Your chef with these colors" />
+            <label for="profile-name-input">Name</label>
+            <input id="profile-name-input" type="text" placeholder="What should we call you?" autocomplete="off" />
+            <label for="profile-bio-input">About you (optional)</label>
+            <textarea id="profile-bio-input" rows="2" placeholder="e.g. I love spicy noodles"></textarea>
+            <fieldset>
+              <legend>Skin</legend>
+              <div id="profile-skins" class="profile-swatches"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Shirt</legend>
+              <div id="profile-shirts" class="profile-swatches"></div>
+            </fieldset>
+            <div class="profile-form-actions">
+              <button type="submit" class="primary-button">Save</button>
+              <button type="button" id="profile-cancel" class="link-button">Cancel</button>
+            </div>
+          </form>
+          <p id="profile-message" class="kitchen-message" role="status"></p>
+        </section>
         <section>
           <h3><span class="fridge-icon" aria-hidden="true"></span> Always in my fridge</h3>
           <p class="profile-note">Things you always have, like rice or eggs. They're added to every search.</p>
@@ -77,23 +107,42 @@
       <div class="profile-view">
         <button type="button" id="community-close" class="close-button" aria-label="Close the community">✕</button>
         <h2 id="community-title">Community</h2>
-        <p class="profile-note community-intro">See what other people cooked. Preview: these posts are samples, and your posts stay on this device for now.</p>
-        <button type="button" id="community-share" class="primary-button">+ Share a dish I made</button>
-        <form id="community-form" class="community-form" hidden>
-          <p class="community-pick-heading">Pick the dish you made:</p>
-          <h4 class="community-pick-group"><span class="pixel-icon icon-clock" aria-hidden="true"></span> From History</h4>
-          <div id="community-pick-history" class="community-pick-list"></div>
-          <h4 class="community-pick-group"><span class="pixel-icon icon-notebook" aria-hidden="true"></span> From My recipes</h4>
-          <div id="community-pick-mine" class="community-pick-list"></div>
-          <label for="community-dish">Or type a dish name</label>
-          <input id="community-dish" type="text" placeholder="Start typing, e.g. tomato" autocomplete="off" />
-          <ul id="community-suggestions" class="community-suggestions" aria-label="Dishes you can link"></ul>
-          <p id="community-linked" class="community-linked" role="status"></p>
-          <label for="community-note">A few words (optional)</label>
-          <textarea id="community-note" rows="2" placeholder="How did it go?"></textarea>
-          <button type="submit" class="primary-button">Post</button>
-        </form>
-        <p id="community-message" class="kitchen-message" role="status"></p>
+        <div id="community-person" hidden></div>
+        <div id="community-home">
+          <p class="profile-note community-intro">See what other people cooked. Preview: these posts are samples, and your posts stay on this device for now.</p>
+          <button type="button" id="community-share" class="primary-button">+ Share a dish I made</button>
+          <form id="community-form" class="community-form" hidden>
+            <p class="community-pick-heading">Pick the dish you made:</p>
+            <h4 class="community-pick-group"><span class="pixel-icon icon-clock" aria-hidden="true"></span> From History</h4>
+            <div id="community-pick-history" class="community-pick-list"></div>
+            <h4 class="community-pick-group"><span class="pixel-icon icon-notebook" aria-hidden="true"></span> From My recipes</h4>
+            <div id="community-pick-mine" class="community-pick-list"></div>
+            <label for="community-dish">Or type a dish name</label>
+            <input id="community-dish" type="text" placeholder="Start typing, e.g. tomato" autocomplete="off" />
+            <ul id="community-suggestions" class="community-suggestions" aria-label="Dishes you can link"></ul>
+            <p id="community-linked" class="community-linked" role="status"></p>
+            <p class="community-photo-heading">Photo (optional)</p>
+            <div class="community-photo-buttons">
+              <button type="button" id="community-photo-take" class="photo-picker community-photo-button">Take a photo</button>
+              <input id="community-photo-input" type="file" accept="image/*" class="visually-hidden" />
+              <label for="community-photo-input" class="photo-picker">Choose a photo</label>
+            </div>
+            <div id="community-camera" class="community-camera" hidden>
+              <video id="community-camera-video" playsinline muted aria-label="What your camera sees"></video>
+              <div class="community-photo-buttons">
+                <button type="button" id="community-camera-capture" class="primary-button">Take it</button>
+                <button type="button" id="community-camera-cancel" class="link-button">Cancel</button>
+              </div>
+            </div>
+            <img id="community-photo-preview" class="community-photo" alt="Your photo" hidden />
+            <button type="button" id="community-photo-remove" class="link-button community-photo-remove" hidden>Remove photo</button>
+            <p id="community-photo-message" class="community-photo-message" role="status"></p>
+            <label for="community-note">A few words (optional)</label>
+            <textarea id="community-note" rows="2" placeholder="How did it go?"></textarea>
+            <button type="submit" class="primary-button">Post</button>
+          </form>
+          <p id="community-message" class="kitchen-message" role="status"></p>
+        </div>
         <div id="community-feed" class="community-feed"></div>
       </div>
     </dialog>
@@ -265,8 +314,11 @@
     <script src="receipt.js"></script>
     <script src="festivals.js"></script>
     <script src="community.js"></script>
+    <script src="communityphoto.js"></script>
     <script src="theme.js"></script>
     <script src="pixel-rain.js"></script>
+    <script src="profile.js"></script>
+    <script src="people.js"></script>
     <script src="install.js"></script>
   </body>
 </html>

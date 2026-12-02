@@ -99,6 +99,23 @@ function savedCopy(result) {
   };
 }
 
+// The dishes from a receipt (receipt.js) aren't redrawn with the main results, so their heart is
+// swapped here, keeping the keyboard focus.
+function redrawReceiptHeart(result) {
+  const key = dishKey(result);
+  const card = [...receiptResultsView.querySelectorAll(".card-wrap")].find((wrap) => wrap.dataset.dish === key);
+  const oldHeart = card?.querySelector(".card-favorite");
+  if (!oldHeart) {
+    return;
+  }
+  const hadFocus = document.activeElement === oldHeart;
+  const newHeart = favoriteButton(result, "card-favorite");
+  oldHeart.replaceWith(newHeart);
+  if (hadFocus) {
+    newHeart.focus();
+  }
+}
+
 function toggleFavorite(result) {
   if (isFavorite(result.id)) {
     favorites = favorites.filter((favorite) => favorite.id !== result.id);
@@ -108,6 +125,7 @@ function toggleFavorite(result) {
   saveFavorites();
   drawResults();
   renderProfile();
+  redrawReceiptHeart(result);
   const openButton = detail.querySelector(".detail-favorite");
   if (dialog.open && openButton) {
     const newButton = detailFavoriteButton(result);
@@ -269,6 +287,10 @@ async function addIngredient(text, { always = false, report = showMessage } = {}
   const uniquePhrases = [...new Set(phrases)].filter((phrase) => phrase !== "");
   const label = localKey ? labelOf(localKey) : uniquePhrases[0];
 
+  // Wait before the duplicate check: the same ingredient added twice at once would otherwise pass
+  // it both times, and its ✕ would seem to do nothing (it removed just one of the two).
+  const allMealDbNames = await mealDbNamesPromise;
+
   const duplicate = userIngredients.find(
     (ingredient) => (localKey && ingredient.localKey === localKey) || ingredient.phrases.includes(uniquePhrases[0]),
   );
@@ -281,7 +303,6 @@ async function addIngredient(text, { always = false, report = showMessage } = {}
     return null;
   }
 
-  const allMealDbNames = await mealDbNamesPromise;
   const mealDbNames = allMealDbNames ? findMealDbNames(uniquePhrases, allMealDbNames) : [];
   if (!localKey && mealDbNames.length === 0) {
     report(
@@ -360,7 +381,10 @@ async function loadKitchenIntoList() {
 
 function removeIngredient(label) {
   const index = userIngredients.findIndex((ingredient) => ingredient.label === label);
-  userIngredients.splice(index, 1);
+  // -1 would remove the last ingredient instead.
+  if (index !== -1) {
+    userIngredients.splice(index, 1);
+  }
   render();
 }
 
@@ -1404,17 +1428,35 @@ const fridgeChecklist = document.getElementById("fridge-checklist");
 const fridgeMessage = document.getElementById("fridge-message");
 const fridgeAdd = document.getElementById("fridge-add");
 
-function isInList(name) {
-  return userIngredients.some((ingredient) => ingredient.phrases.includes(singularPhrase(name)) || ingredient.label === name);
+// The ingredient in the list that this checklist name stands for, if any.
+function findInList(name) {
+  return userIngredients.find((ingredient) => ingredient.phrases.includes(singularPhrase(name)) || ingredient.label === name);
 }
 
-function checkedFridgeItems() {
-  return [...fridgeChecklist.querySelectorAll("input:checked:not(:disabled)")].map((box) => box.value);
+function countIngredients(count) {
+  return `${count} ingredient${count === 1 ? "" : "s"}`;
+}
+
+// What ticking and unticking changed: names to add, and names already in the list to take out.
+function fridgeChanges() {
+  const boxes = [...fridgeChecklist.querySelectorAll("input")];
+  const values = (picked) => picked.map((box) => box.value);
+  return {
+    toAdd: values(boxes.filter((box) => box.checked && !box.defaultChecked)),
+    toRemove: values(boxes.filter((box) => !box.checked && box.defaultChecked)),
+  };
 }
 
 function updateFridgeAddButton() {
-  const count = checkedFridgeItems().length;
-  fridgeAdd.textContent = count > 0 ? `Add ${count} ingredient${count === 1 ? "" : "s"}` : "Add selected";
+  const { toAdd, toRemove } = fridgeChanges();
+  const parts = [];
+  if (toAdd.length > 0) {
+    parts.push(`Add ${countIngredients(toAdd.length)}`);
+  }
+  if (toRemove.length > 0) {
+    parts.push(toAdd.length > 0 ? `remove ${toRemove.length}` : `Remove ${countIngredients(toRemove.length)}`);
+  }
+  fridgeAdd.textContent = parts.join(", ") || "Add selected";
 }
 
 function renderFridgeChecklist() {
@@ -1427,11 +1469,13 @@ function renderFridgeChecklist() {
       const box = el("input");
       box.type = "checkbox";
       box.value = name;
-      // Already in the list: shown ticked so the user doesn't wonder where it went.
-      if (isInList(name)) {
-        box.checked = true;
-        box.disabled = true;
-        option.title = "Already in your list";
+      // Already in the list: shown ticked; unticking takes it out (Shuchen noticed it was locked).
+      const listed = findInList(name);
+      if (listed) {
+        box.defaultChecked = true;
+        option.title = listed.always
+          ? "Always in your fridge. Unticking it only affects this search."
+          : "Already in your list. Untick it to take it out.";
       }
       box.addEventListener("change", updateFridgeAddButton);
       option.append(box, el("span", null, name));
@@ -1467,16 +1511,35 @@ fridgePhoto.addEventListener("change", () => {
 
 fridgeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const chosen = checkedFridgeItems();
-  if (chosen.length === 0) {
-    fridgeMessage.textContent = "Tick at least one ingredient you can see, or choose Cancel.";
+  const { toAdd, toRemove } = fridgeChanges();
+  if (toAdd.length === 0 && toRemove.length === 0) {
+    fridgeMessage.textContent = "Tick an ingredient you can see, or untick one to take it out. Or choose Cancel.";
     return;
   }
   fridgeDialog.close();
   showMessage("");
-  const added = await addIngredients(chosen, true);
+  let removed = 0;
+  for (const name of toRemove) {
+    const index = userIngredients.indexOf(findInList(name));
+    if (index !== -1) {
+      userIngredients.splice(index, 1);
+      removed += 1;
+    }
+  }
+  const added = await addIngredients(toAdd, true);
+  // Adding searches again by itself.
+  if (added === 0 && removed > 0) {
+    render();
+  }
+  const parts = [];
   if (added > 0) {
-    showMessage(`Added ${added} ingredient${added === 1 ? "" : "s"} from your fridge.`, true);
+    parts.push(`Added ${countIngredients(added)} from your fridge.`);
+  }
+  if (removed > 0) {
+    parts.push(`Removed ${countIngredients(removed)} from this search.`);
+  }
+  if (parts.length > 0) {
+    showMessage(parts.join(" "), true);
   }
 });
 
