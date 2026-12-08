@@ -776,6 +776,32 @@ function dietConflicts(result) {
   };
 }
 
+// Common allergens in a dish, worked out from its ingredient names (see ingredientContains).
+// Those only in optional ingredients are listed apart, since they can be left out.
+const ALLERGIES = DIETARY_NEEDS.filter((need) => need.group === "Allergies");
+
+function allergensIn(result) {
+  const found = (items) =>
+    ALLERGIES.filter((allergy) =>
+      items.some((item) => allergy.avoids.some((tag) => ingredientContains(item.name).has(tag))),
+    );
+  const required = found(result.items.filter((item) => !item.optional));
+  const optional = found(result.items.filter((item) => item.optional)).filter((allergy) => !required.includes(allergy));
+  const names = (allergies) => allergies.map((allergy) => allergy.label.toLowerCase());
+  return { required: names(required), optional: names(optional) };
+}
+
+function allergenNote(result) {
+  const { required, optional } = allergensIn(result);
+  const note = el("p", "allergen-note");
+  note.append(el("strong", null, "Allergens: "), required.length > 0 ? `${required.join(", ")}.` : "none of the common ones.");
+  if (optional.length > 0) {
+    note.append(` Optional ingredients add ${optional.join(", ")}.`);
+  }
+  note.append(el("span", "allergen-check", "Worked out from the ingredient names, so check the labels on what you buy."));
+  return note;
+}
+
 function fitsDiet(result) {
   return dietConflicts(result).required.length === 0;
 }
@@ -1294,6 +1320,8 @@ function openRecipe(result) {
   if (conflicts.optional.length > 0) {
     detail.append(el("p", "diet-warning", `For your dietary needs, leave out: ${conflicts.optional.join(", ")}.`));
   }
+
+  detail.append(allergenNote(result));
 
   // The steps show the amounts for the chosen servings, like the ingredient list.
   const ingredientNames = result.items.map((item) => item.name);

@@ -718,6 +718,12 @@ dialog::backdrop {
   text-align: center;
 }
 
+.footer-credits {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+
 /* Headings inside a step list don't take a step number. */
 .step-list .step-heading {
   list-style: none;
@@ -1218,6 +1224,17 @@ dialog::backdrop {
   border-left: 3px solid var(--accent);
   background: var(--accent-soft);
   font-size: 0.92rem;
+}
+
+.allergen-note {
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+}
+
+.allergen-check {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .diet-warning {

@@ -947,3 +947,62 @@ startPixelRain();
 showProfileIcon();
 showCommunityIcon();
 showPixelIcons();
+
+// 🌓 Moon phases on the day/night button (Shuchen's idea): while the mouse is over it, the lit
+// part sweeps round, from a thin crescent to full and back to dark, over and over. The frames
+// are worked out from MOON_ICON's outline and craters, so they match the resting moon.
+const MOON_PHASE_FRAMES = 16;
+
+// phase: 0 is a new moon (all dark), 0.5 full, and the lit side grows from the right before 0.5
+// and shrinks to the left after it, as the real moon does.
+function moonPhaseRows(phase) {
+  // Where the shadow's edge is, from the right (1) to the left (-1) and back,
+  // moving the same amount every frame so no phase lingers.
+  const edge = phase < 0.5 ? 1 - 4 * phase : -1 + 4 * (phase - 0.5);
+  return MOON_ICON.rows.map((row) => {
+    // How far across the moon a pixel is (-1 left edge, 1 right edge), measured against this
+    // row's own width, so the new moon is all dark and the full moon all lit.
+    const inside = [...row].flatMap((pixel, x) => (pixel === "." || pixel === "o" ? [] : [Math.abs(x - 7.5)]));
+    const halfWidth = Math.max(...inside, 0) + 0.01;
+    return [...row]
+      .map((pixel, x) => {
+        if (pixel === "." || pixel === "o") {
+          return pixel;
+        }
+        const across = (x - 7.5) / halfWidth;
+        const lit = phase < 0.5 ? across > edge : across < -edge;
+        const crater = pixel === "c" || pixel === "d";
+        return lit ? (crater ? "c" : "Y") : crater ? "d" : "D";
+      })
+      .join("");
+  });
+}
+
+function showMoonPhasesOnHover() {
+  const button = document.getElementById("theme-button");
+  const icon = button.querySelector(".pixel-icon");
+  // Starts just past the resting moon's thin left crescent, so the first frames follow on from it.
+  const pictures = Array.from({ length: MOON_PHASE_FRAMES }, (_, index) =>
+    spriteImage(moonPhaseRows((0.875 + index / MOON_PHASE_FRAMES) % 1), MOON_ICON.colors),
+  );
+  let timer = null;
+  button.addEventListener("mouseenter", () => {
+    // Not on touch screens, where there's no mouse to move away and stop it.
+    if (timer || !window.matchMedia("(hover: hover)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    let step = 0;
+    icon.style.backgroundImage = `url("${pictures[0]}")`;
+    timer = setInterval(() => {
+      step = (step + 1) % pictures.length;
+      icon.style.backgroundImage = `url("${pictures[step]}")`;
+    }, CHEF_FRAME_MS);
+  });
+  button.addEventListener("mouseleave", () => {
+    clearInterval(timer);
+    timer = null;
+    icon.style.backgroundImage = "";
+  });
+}
+
+showMoonPhasesOnHover();
